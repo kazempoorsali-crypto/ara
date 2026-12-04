@@ -438,10 +438,7 @@ def refresh_features(store):
         except Exception:  # noqa: BLE001
             continue
         ups.append((json.dumps({**old, **{k: v for k, v in new.items() if v is not None or k not in old}}, ensure_ascii=False), d["id"]))
-    for i in range(0, len(ups), 400):
-        with store.lock:
-            store.db.executemany("UPDATE listings SET feat=? WHERE id=?", ups[i:i + 400])
-            store.db.commit()
+    store.batch("UPDATE listings SET feat=? WHERE id=?", ups)   # ۱۰۰ ردیف در هر تراکنش با مکث کوتاه
     store.set_setting("feat_version", FEAT_VERSION)
 
 
@@ -882,11 +879,8 @@ def recompute(store, thresholds: dict | None = None) -> dict:
                         json.dumps(explain, ensure_ascii=False), excluded, json.dumps(flags), label,
                         settlement(l.get("title"), l.get("description"), l.get("district"), feat), l["id"]))
     # نوشتن در بسته‌های کوچک: قفل نوشتن پایگاه داده هر بار فقط کسری از ثانیه گرفته می‌شود و سایت منتظر نمی‌ماند
-    for i in range(0, len(updates), 400):
-        with store.lock:
-            store.db.executemany("""UPDATE listings SET fair_ppm=?, fair_price=?, discount=?, score=?, confidence=?, explain=?,
-                                    excluded=?, flags=?, label=?, settlement=? WHERE id=?""", updates[i:i + 400])
-            store.db.commit()
+    store.batch("""UPDATE listings SET fair_ppm=?, fair_price=?, discount=?, score=?, confidence=?, explain=?,
+                   excluded=?, flags=?, label=?, settlement=? WHERE id=?""", updates)
     with store.lock:
         store.db.execute("DELETE FROM market")
         store.db.executemany("INSERT INTO market VALUES(?,?,?,?,?,?,?,?)", market)

@@ -1009,7 +1009,7 @@ const App = (() => {
     }), { threshold: 0.6 });
     $$(".sky__kpis b, .strip b, .glance b").forEach((el) => { if (!el.dataset.scr) { el.dataset.scr = "1"; io.observe(el); } });
   }
-  /* عددهای زندهٔ سایت: هر دقیقه از سرور خوانده می‌شوند (و با برگشتن به برگه)، بدون بارگذاری دوبارهٔ صفحه.
+  /* عددهای زندهٔ سایت: هر ۵ دقیقه از سرور خوانده می‌شوند (و با برگشتن به برگه)، بدون بارگذاری دوبارهٔ صفحه.
      استان‌ها و شهرهایی که در پنل فعال می‌شوند هم همین‌جا به فهرست سایت اضافه می‌شوند. */
   function liveNumbers() {
     if (!DataLayer.server) return;
@@ -1026,7 +1026,7 @@ const App = (() => {
         $$("[data-live]").forEach((el) => { const v = val[el.dataset.live]; if (v != null && el.textContent !== fa(v)) { el.textContent = fa(v); el.classList.add("is-bump"); setTimeout(() => el.classList.remove("is-bump"), 900); } });
       } catch (e) { /* شبکه */ }
     };
-    setInterval(pull, 60000);
+    setInterval(pull, 300000);   // هر ۵ دقیقه (در برگهٔ پنهان هیچ درخواستی نمی‌رود)
     document.addEventListener("visibilitychange", () => { if (!document.hidden) pull(); });
   }
   /* عمق و سه‌بعدی: کج شدن کارت با نشانگر و نور دنبال‌کننده؛ فقط دستگاه دارای نشانگر و بدون «کاهش حرکت» */

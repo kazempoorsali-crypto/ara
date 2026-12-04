@@ -16,16 +16,28 @@ const DataLayer = (() => {
   const cookie = (v) => { try { document.cookie = "fy_t=" + (v || "") + "; path=/; SameSite=Lax" + (v ? "; max-age=2592000" : "; max-age=0") + (location.protocol === "https:" ? "; Secure" : ""); } catch { /* */ } };
   cookie(tok.get());
   const H = () => ({ "content-type": "application/json", "x-user-token": tok.get() });
+  // هر درخواست سقف زمانی دارد (۱۲ ثانیه؛ ارسال عکس رسید ۶۰ ثانیه) تا صفحه پشت سرور کُند گیر نکند
+  const SLOW = "ارتباط با سرور کند است؛ دوباره امتحان کنید";
+  const fetch = (url, opt = {}) => {
+    if (typeof AbortController === "undefined") return window.fetch(url, opt);
+    const ac = new AbortController(), big = typeof opt.body === "string" && opt.body.length > 200000;
+    const t = setTimeout(() => ac.abort(), big ? 60000 : 12000);
+    return window.fetch(url, { ...opt, signal: ac.signal })
+      .catch((e) => { throw e && e.name === "AbortError" ? new Error(SLOW) : e; })
+      .finally(() => clearTimeout(t));
+  };
 
   async function init() {
     try {
-      const r = await fetch("api/config", { cache: "no-store" });
+      // تنظیمات، آمار و حساب کاربر هم‌زمان (نه پشت سر هم)
+      const [r, st, mr] = await Promise.all([fetch("api/config"), fetch("api/stats").catch(() => null),
+        tok.get() ? fetch("api/me", { headers: H() }).catch(() => null) : null]);
       if (!r.ok) throw 0;
       config = await r.json();
       server = true;
-      stats = await (await fetch("api/stats", { cache: "no-store" })).json();
+      stats = st && st.ok ? await st.json() : { total: 0 };
       useSamples = !stats.total && config.display.show_samples;
-      if (tok.get()) me = (await (await fetch("api/me", { headers: H() })).json()).user;
+      if (mr && mr.ok) me = (await mr.json()).user;
     } catch {
       server = false; useSamples = true;
     }

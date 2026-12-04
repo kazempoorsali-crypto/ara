@@ -837,15 +837,9 @@
     }
     var SKY = ["/sky.html", "/assets/site/js/sky.js" + v, "/assets/site/css/pages.css" + v,
       "/assets/vendor/globe/three.module.min.js", "/assets/vendor/globe/earth-" + tone + "-2048.webp", "/assets/vendor/globe/earth-" + tone + "-1024.webp",
-      "/app.html?embed=1", "/assets/js/globe.js" + v, "/assets/vendor/leaflet/leaflet.js" + v, "/assets/vendor/leaflet/leaflet.css" + v,
-      "/assets/css/style.css" + v, "/assets/css/cine.css" + v, "/assets/css/v2.css" + v,
-      "/assets/js/data.js" + v, "/assets/js/nlp.js" + v, "/assets/js/api.js" + v, "/assets/js/ui.js" + v, "/assets/js/ribbons.js" + v,
-      "/assets/js/app.js" + v, "/assets/js/cine.js" + v, "/assets/js/fx.js" + v];
+      "/assets/vendor/leaflet/leaflet.js" + v, "/assets/vendor/leaflet/leaflet.css" + v];
     function warm() { SKY.forEach(function (u) { pf(u); }); }
-    // خودکار فقط روی رایانه با اینترنت پرسرعت و دیرتر (۸ ثانیه پس از بار شدن)؛ روی موبایل هرگز، تا پهنای باند صرف خود صفحه شود
-    var fast = conn && conn.effectiveType === "4g" && !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-    var go = function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1200); })(warm, { timeout: 6000 }); };
-    if (fast) { if (document.readyState === "complete") setTimeout(go, 8000); else addEventListener("load", function () { setTimeout(go, 8000); }); }
+    // پیش‌واکشی خودکار حذف شد (بار اضافه روی سرور با هر بازدید)؛ فقط با نیت کاربر
     // نیت کاربر: موس یا لمس روی هر پیوند به آسمان ← همان لحظه
     function intent(e) { var a = e.target.closest && e.target.closest('a[href*="sky.html"]'); if (a) warm(); }
     document.addEventListener("pointerover", intent, { passive: true });

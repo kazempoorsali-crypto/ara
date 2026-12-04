@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import argparse
+import collections
 import hashlib
 import json
 import mimetypes
@@ -16,25 +17,14 @@ import secrets
 import sys
 import threading
 import time
+import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import sqlite3
 from pathlib import Path
 
-
-def get_optimized_db(db_path='database.db'):
-    """
-    اتصال امن و همزمان به SQLite با فعال‌سازی WAL mode
-    """
-    conn = sqlite3.connect(db_path, timeout=30.0, check_same_thread=False)
-    conn.execute('PRAGMA journal_mode=WAL;') # خواندن و نوشتن همزمان بدون قفل
-    conn.execute('PRAGMA synchronous=NORMAL;')
-    conn.execute('PRAGMA cache_size=-64000;') # ۶۴ مگابایت کش رم
-    conn.row_factory = sqlite3.Row
-    return conn
 
 mimetypes.add_type("image/webp", ".webp")   # پایتون‌های قدیمی‌تر WebP را نمی‌شناسند
 _WEBP = {}
@@ -137,12 +127,15 @@ TILE_SOURCES = {
     "osm": ["https://tile.openstreetmap.org/{z}/{x}/{y}.png",
             "https://{abc}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png",
             "https://tile.openstreetmap.de/{z}/{x}/{y}.png"],
-    "sat": ["https://mt{n}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}",
-            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    "sat": ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
             "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg"],
 }
 TILE_HEALTH = {}             # url → {"fail": خطاهای پیاپی, "until": زمان پایان کنارگذاری}
 TILE_LOCK = threading.Lock()
+TILE_TIMEOUT, TILE_BUDGET, TILE_COOLDOWN = 2.5, 4.0, 600   # هر منبع ۲٫۵ ثانیه، کل درخواست ۴ ثانیه، کنارگذاری ۱۰ دقیقه
+# سقف واکشی‌های هم‌زمان از بیرون تا کاشی/عکس کُند همهٔ رشته‌های سرور را نگیرد (پر بودن = ۵۰۳ با Retry-After)
+TILE_PROXY_SEM = threading.Semaphore(12)
+IMG_PROXY_SEM = threading.Semaphore(16)
 OTP_PER_IP_HOUR = int(os.environ.get("ARA_OTP_PER_IP_HOUR", 6))         # درخواست کد ورود از هر IP در ساعت (جلوی پیامک‌بمباران و هزینهٔ پیامک)
 OTP_GLOBAL_DAY = int(os.environ.get("ARA_OTP_DAILY_CAP", "500"))
 SECURITY_HEADERS = {
@@ -187,6 +180,95 @@ class BoundedServer(ThreadingHTTPServer):
             self.slots.release()
 SITEMAP: dict = {}
 LLMS: dict = {}
+# کش کوتاه مرورگر برای پاسخ‌های عمومی (پیکربندی، آمار، فهرست آگهی برای مهمان)
+PUBLIC_CACHE = "public, max-age=30, stale-while-revalidate=120"
+RECHECK_PENDING: list = []
+RECHECK_LOCK = threading.Lock()
+RECHECK_STARTED: list = []
+RECHECK_NAMES: list = []     # نام عکس‌های حذف‌شده از منبع؛ جست‌وجوی آگهی صاحبشان بیرون از درخواست HTTP
+
+
+def _recheck_flush_loop(app):
+    """صف بازبینی آگهی‌ها را هر ۲۰ ثانیه یک بار با یک نوشتن در تنظیمات ادغام می‌کند."""
+    while True:
+        time.sleep(20)
+        with RECHECK_LOCK:
+            names = RECHECK_NAMES[:20]           # حداکثر ۲۰ جست‌وجو در هر دور
+            del RECHECK_NAMES[:20]
+        now = int(time.time())
+        for name in names:
+            try:
+                rows = app.store.q("""SELECT id FROM listings WHERE status='active' AND (images LIKE ? OR image LIKE ?)
+                                      AND COALESCE(checked_at, detail_at, 0) < ? LIMIT 5""",
+                                   (f"%{name}%", f"%{name}%", now - 3600))
+                with RECHECK_LOCK:
+                    for r in rows:
+                        if r["id"] not in RECHECK_PENDING:
+                            RECHECK_PENDING.append(r["id"])
+            except Exception:  # noqa: BLE001
+                traceback.print_exc()
+        with RECHECK_LOCK:
+            ids = RECHECK_PENDING[:]
+            RECHECK_PENDING.clear()
+        if not ids:
+            continue
+        try:
+            again = app.store.get_setting("recheck_wanted") or []
+            new = [i for i in ids if i not in again]
+            if new:
+                app.store.set_setting("recheck_wanted", (new + again)[:300])
+                app.ingest.poke()
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+
+
+AD_HTML: collections.OrderedDict = collections.OrderedDict()   # صفحهٔ آگهی برای مهمان: ۳۰ ثانیه، حداکثر ۲۰۰ آگهی
+AD_HTML_LOCK = threading.Lock()
+AD_KEYLOCKS: dict = {}
+
+
+def ad_cached(key, fn, ttl=30, cap=200):
+    """کش کوچک و محدود صفحه‌های آگهی مهمان؛ درخواست‌های هم‌زمان یک آگهی فقط یک بار ساخته می‌شوند."""
+    with AD_HTML_LOCK:
+        hit = AD_HTML.get(key)
+        if hit and time.time() - hit[0] < ttl:
+            AD_HTML.move_to_end(key)
+            return hit[1]
+        lk = AD_KEYLOCKS.setdefault(key, threading.Lock())
+    with lk:
+        with AD_HTML_LOCK:
+            hit = AD_HTML.get(key)
+            if hit and time.time() - hit[0] < ttl:
+                return hit[1]
+        val = fn()
+        with AD_HTML_LOCK:
+            AD_HTML[key] = (time.time(), val)
+            AD_HTML.move_to_end(key)
+            while len(AD_HTML) > cap:
+                AD_HTML.popitem(last=False)
+            if len(AD_KEYLOCKS) > cap * 3:
+                for k in [k for k in AD_KEYLOCKS if k not in AD_HTML]:
+                    AD_KEYLOCKS.pop(k, None)
+    return val
+
+
+def _ensure_recheck_loop(app):
+    with RECHECK_LOCK:
+        if not RECHECK_STARTED:
+            RECHECK_STARTED.append(1)
+            threading.Thread(target=_recheck_flush_loop, args=(app,), name="recheck-flush", daemon=True).start()
+
+
+def _imgcache_prune_loop(app, every=900):
+    """پاک‌سازی کش عکس هر ۱۵ دقیقه در پس‌زمینه (نه در مسیر درخواست)."""
+    while True:
+        time.sleep(every)
+        try:
+            cache = app.data_dir / "imgcache"
+            if cache.is_dir():
+                Handler.prune_imgcache(cache)
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
 
 
 def _version() -> str:
@@ -405,7 +487,7 @@ class Handler(BaseHTTPRequestHandler):
     app: App = None
     server_version = "Forsatyab"
     sys_version = ""
-    timeout = 20  # اتصال کُند یا نیمه‌کاره (حملهٔ slowloris) پس از ۲۰ ثانیه بسته می‌شود
+    timeout = 15  # اتصال کُند یا نیمه‌کاره (حملهٔ slowloris) پس از ۱۵ ثانیه بسته می‌شود
 
     def end_headers(self):
         for k, v in SECURITY_HEADERS.items():
@@ -449,13 +531,16 @@ class Handler(BaseHTTPRequestHandler):
         self._gzipped = True
         return out
 
-    def send_json(self, obj, status=200):
+    def send_json(self, obj, status=200, cache=None, vary=None):
         body = json.dumps(obj, ensure_ascii=False, default=str).encode()
         self._gzipped = False
         body = self.gz(body, "application/json")
         self.send_response(status)
         self.send_header("content-type", "application/json; charset=utf-8")
-        self.send_header("cache-control", "no-store")
+        # پیش‌فرض بدون کش؛ فقط پاسخ‌های عمومی (بی‌وابستگی به کاربر) کش کوتاه مرورگر می‌گیرند
+        self.send_header("cache-control", cache if (cache and status == 200) else "no-store")
+        if vary:
+            self.send_header("vary", vary)
         if self._gzipped:
             self.send_header("content-encoding", "gzip")
             self.send_header("vary", "Accept-Encoding")
@@ -646,52 +731,28 @@ class Handler(BaseHTTPRequestHandler):
                 fname, page = SITE_PAGES[url.path] if not mad else ("property.html", "property")
                 if mad:
                     qs = {**qs, "id": mad.group(1)}
-                data = sitepage.boot(self, page, qs)
-                if page == "property" and mad and not data.get("property"):
+                ua = self.headers.get("user-agent") or ""
+                anon_home = page == "home" and not mad and not re.search(r"(?:^|;\s*)fy_t=", self.headers.get("cookie") or "")
+                if anon_home:
+                    # صفحهٔ اول مهمان: ۳۰ ثانیه کش (کهنه فوراً برمی‌گردد و در پس‌زمینه تازه می‌شود)
+                    bot = bool(re.search(r"bot|crawl|spider|slurp|lighthouse|pagespeed|headless|gtmetrix|preview", ua, re.I))
+                    body = sitepage.cached(f"home-html|{self.base_url()}|{int(bot)}", 30, lambda: self.site_body(fname, page, qs, mad, url))
+                else:
+                    body = self.site_body(fname, page, qs, mad, url)
+                if body is None:
                     return self.send_text("<!doctype html><meta charset=utf-8><title>یافت نشد</title><p>این آگهی پیدا نشد. <a href='/'>صفحهٔ اصلی</a></p>",
                                           "text/html; charset=utf-8", status=404, cache="no-cache")
-                body = sitepage.inject(self.versioned((ROOT / fname).read_bytes()), data).decode()
-                # فهرست محله‌ها فایل جدا و ماندگار در کش، درست پیش از data.js (پس از نمایش صفحه)
-                body = body.replace('<script src="/assets/site/js/data.js', f'<script src="/boot/regions.js?v={sitepage.regions_js(self.app)[0]}"></script>\n  <script src="/assets/site/js/data.js', 1)
-                ua = self.headers.get("user-agent") or ""
-                if page == "home" and self.base_url().startswith("https://") and sitepage.cached("public-base", 3600, lambda: self.app.store.get_setting("public_base")) != self.base_url():
-                    self.app.store.set_setting("public_base", self.base_url())   # برای گزارش IndexNow
-                    sitepage._CACHE["public-base"] = (time.time(), self.base_url())
-                if page == "home" and re.search(r"bot|crawl|spider|slurp|lighthouse|pagespeed|headless|gtmetrix|preview", ua, re.I):
-                    body = sitepage.html_class(body, "intro-fast")   # خزنده‌ها و ابزارهای سنجش سرعت پردهٔ ابتدایی را نمی‌بینند
-                if page == "home":
-                    # شمارنده‌های بالای صفحه با عدد واقعی در خود HTML (نه «۰» تا اجرای اسکریپت)
-                    stt = data.get("stats") or {}
-                    body = re.sub(r'data-count="0" data-stat="(\w+)" data-suffix="">۰</b>',
-                                  lambda m: f'data-count="{int(stt.get(m.group(1)) or 0)}" data-stat="{m.group(1)}" data-suffix="">{sitepage.fa_num(int(stt.get(m.group(1)) or 0))}</b>', body)
-                    body = body.replace("<!--FM_ARTICLES-->", sitepage.articles_html(self.app), 1)
-                    body = body.replace("<!--FM_VIDEO-->", sitepage.video_html(self.app), 1)   # تنظیمات سایت از کش ۶۰ ثانیه‌ای
-                    tk = sitepage.ticker_html(self.app)   # نوار متحرک: نبض واقعی بازار به جای شعار
-                    if tk:
-                        body = re.sub(r'(<div class="marquee__track" data-marquee-track>).*?(</div>)', lambda m: m.group(1) + tk + m.group(2), body, count=1, flags=re.S)
-                # سربرگ سئو (عنوان، توضیح، پیوند متعارف، دادهٔ ساختاریافته) و متن کامل برای خزنده‌ها و دستیارهای هوش مصنوعی؛
-                # متن برای کاربر جمع است و با یک کلیک باز می‌شود
-                # صفحهٔ «قیمت از دید آسمان» عنوان و پیوند متعارف خودش را دارد (نه سئوی صفحهٔ اصلی)
-                sp = (sitepage.cached("seo-home|" + self.base_url(), 120, lambda: seo.page(self.app, self.base_url(), "/")) if page == "home"
-                      else seo.page(self.app, self.base_url(), url.path if mad else "") if page not in ("sky", "article") else None)
-                if page == "article":
-                    ar = self.app.store.q("SELECT * FROM articles WHERE slug='asansor-arzesh'", one=True)
-                    vid = seo.article_video(dict(ar) if ar else {}, "آسانسور ارزش")
-                    body = body.replace("<!--FM_ART_VIDEO-->", vid, 1)
-                if page == "article":   # مقالهٔ تعاملی: پیوند متعارف و دادهٔ ساختاریافتهٔ مقاله
-                    ld = json.dumps({"@context": "https://schema.org", "@type": "Article", "headline": "آسانسور ارزش: هر طبقه و هر جهت ساختمان چقدر می‌ارزد؟",
-                                     "inLanguage": "fa-IR", "mainEntityOfPage": self.base_url() + url.path,
-                                     "publisher": {"@type": "Organization", "name": "فرصت ملک"}}, ensure_ascii=False)
-                    body = body.replace("</head>", f'  <link rel="canonical" href="{self.base_url()}{url.path}" />\n  <script type="application/ld+json">{ld}</script>\n</head>', 1)
-                if page == "sky":   # پیوند متعارف برای صفحهٔ قیمت محله‌ها
-                    body = body.replace("</head>", f'  <link rel="canonical" href="{self.base_url()}/sky.html" />\n</head>', 1)
-                if sp:
-                    body = seo.render(body, {**sp, "hash": ""}, VERSION)
-                    fold = (f'<section class="seo-text" id="seoText"><div class="wrap"><details class="seo-fold"><summary>'
-                            f'{"دربارهٔ بازار ملک و فرصت‌های امروز" if page == "home" else "خلاصهٔ تحلیل این آگهی"}'
-                            f'<small>برای خواندن کامل بزنید</small></summary><div class="seo-fold__body">{sp["body"]}</div></details></div></section>\n')
-                    body = body.replace('<footer class="foot', fold + '    <footer class="foot', 1)
                 return self.send_text(body, "text/html; charset=utf-8", cache="private, no-cache")
+            if url.path.startswith("/ad/") and not re.search(r"(?:^|;\s*)fy_t=", self.headers.get("cookie") or ""):
+                # صفحهٔ آگهی برای مهمان (بدون کوکی ورود): ۳۰ ثانیه کش تا بازدید هم‌زمان یک آگهی، صفحه را چندبار نسازد
+                kind, val = ad_cached(f"{self.base_url()}|{url.path}", lambda: self.ad_page(url, None))
+                if kind == "redirect":
+                    self.send_response(301)
+                    self.send_header("location", val)
+                    self.end_headers()
+                    return None
+                if kind == "ok":
+                    return self.send_text(val, "text/html; charset=utf-8", cache="private, no-cache")
             p = seo.page(self.app, self.base_url(), url.path) if not url.path.startswith(("/assets/", "/admin")) else None
             if p is not None and p.get("redirect"):
                 self.send_response(301)
@@ -699,22 +760,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return None
             if p is not None:
-                tpl = self.page_html((ROOT / "app.html").read_bytes()).decode()
-                body = seo.render(tpl, p, VERSION)
-                mad = re.fullmatch(r"/ad/([\w-]+)", url.path)
-                if mad:
-                    # دادهٔ آگهی همراه خود صفحه می‌آید (یک رفت‌وبرگشت کمتر) و جای صفحه تا آماده شدن اسکلت خاکستری است، نه متن خام
-                    pu = self.page_user()
-                    pre = self.listing_payload(mad.group(1), pu)
-                    if pre:
-                        js = json.dumps({"id": mad.group(1), "data": pre}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-                        body = body.replace("</head>", f"<script>window.AD_PRELOAD={js};</script>\n</head>", 1)
-                    if pu and pu.get("active"):
-                        body = sitepage.mark_sub(body)
-                    body = body.replace('<main id="view" tabindex="-1"></main>',
-                                        '<main id="view" tabindex="-1"><div class="wrap ad"><div class="skeleton" style="height:440px;margin-top:22px"></div>'
-                                        '<div class="skeleton" style="height:120px;margin-top:22px"></div></div></main>', 1)
-                return self.send_text(body, "text/html; charset=utf-8", cache="private, no-cache")
+                return self.send_text(self.render_page(p, url, self.page_user()), "text/html; charset=utf-8", cache="private, no-cache")
             if re.fullmatch(r"/(melk|ad|rahnama|maghale)/.*", url.path):
                 tpl = self.page_html((ROOT / "app.html").read_bytes()).decode()
                 body = seo.render(tpl, {"title": "یافت نشد", "desc": "این صفحه پیدا نشد.", "canonical": self.base_url() + "/",
@@ -808,10 +854,7 @@ class Handler(BaseHTTPRequestHandler):
 
     @staticmethod
     def prune_imgcache(cache, cap=1_500_000_000):
-        """کش عکس از ۱٫۵ گیگابایت بیشتر نشود (قدیمی‌ترها پاک می‌شوند)؛ هر ۲۰۰ ذخیره یک بار بررسی می‌شود."""
-        Handler._img_writes = getattr(Handler, "_img_writes", 0) + 1
-        if Handler._img_writes % 200:
-            return
+        """کش عکس از ۱٫۵ گیگابایت بیشتر نشود (قدیمی‌ترها پاک می‌شوند)؛ از رشتهٔ پس‌زمینه هر ۱۵ دقیقه."""
         files = sorted((f for f in cache.iterdir() if f.is_file()), key=lambda f: f.stat().st_mtime)
         total = sum(f.stat().st_size for f in files)
         for f in files:
@@ -825,7 +868,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(404); self.end_headers(); return None
         f = self.app.data_dir / "tilecache" / style / str(z) / str(x) / f"{y}.img"
         if not f.is_file():
-            data = self.fetch_tile(style, z, x, y)
+            if not TILE_PROXY_SEM.acquire(timeout=0.5):
+                return self.busy_503()
+            try:
+                data = self.fetch_tile(style, z, x, y)
+            finally:
+                TILE_PROXY_SEM.release()
             if not data or not (data[:3] == b"\xff\xd8\xff" or data[:4] == b"\x89PNG"):
                 self.send_response(404); self.send_header("cache-control", "no-store"); self.end_headers(); return None
             f.parent.mkdir(parents=True, exist_ok=True)
@@ -846,6 +894,7 @@ class Handler(BaseHTTPRequestHandler):
     def fetch_tile(style, z, x, y):
         from divar_client import NET, _opener, _system_proxies
         now = time.time()
+        deadline = now + TILE_BUDGET
         with TILE_LOCK:
             srcs = sorted(TILE_SOURCES[style], key=lambda t: TILE_HEALTH.get(t, {}).get("fail", 0))
         # منبع نقشهٔ ایرانی که مدیر در پنل گذاشته (مثلاً Map.ir با کلید خودش) همیشه اول امتحان می‌شود
@@ -857,11 +906,17 @@ class Handler(BaseHTTPRequestHandler):
             h = TILE_HEALTH.get(tpl, {})
             if h.get("until", 0) > now:
                 continue
+            left = deadline - time.time()
+            if left < 0.3:
+                break       # بودجهٔ ۴ ثانیه‌ای تمام شد
             u = tpl.format(z=z, x=x, y=y, n=(x + y) % 4, abc="abc"[(x + y) % 3])
             req = urllib.request.Request(u, headers={"user-agent": "Mozilla/5.0 (compatible; forsatmelk.ir tile cache; +https://forsatmelk.ir)", "referer": "https://forsatmelk.ir/"})
             for proxy in proxies:
+                left = deadline - time.time()
+                if left < 0.3:
+                    break
                 try:
-                    with _opener(proxy).open(req, timeout=6) as r:
+                    with _opener(proxy).open(req, timeout=min(TILE_TIMEOUT, left)) as r:
                         data = r.read(2_000_000)
                     if data[:3] == b"\xff\xd8\xff" or data[:4] == b"\x89PNG":
                         with TILE_LOCK:
@@ -871,7 +926,7 @@ class Handler(BaseHTTPRequestHandler):
                     continue
             with TILE_LOCK:
                 f = TILE_HEALTH.get(tpl, {}).get("fail", 0) + 1
-                TILE_HEALTH[tpl] = {"fail": f, "until": now + 300 if f >= 4 else 0}
+                TILE_HEALTH[tpl] = {"fail": f, "until": time.time() + TILE_COOLDOWN if f >= 2 else 0}
         return None
 
     @staticmethod
@@ -897,34 +952,53 @@ class Handler(BaseHTTPRequestHandler):
         cache.mkdir(parents=True, exist_ok=True)
         f = cache / _h.sha1(u.encode()).hexdigest()
         if not f.is_file():
-            from divar_client import NET, _opener, _system_proxies
-            req = urllib.request.Request(u, headers={"user-agent": "Mozilla/5.0", "referer": "https://divar.ir/" if "divar" in host else "https://www.sheypoor.com/"})
-            data, gone = None, False
-            for proxy in [NET["proxy"]] + (["none"] if NET["proxy"] == "auto" and _system_proxies() else []):
-                try:
-                    with _opener(proxy).open(req, timeout=15) as r:
-                        final = (urllib.parse.urlsplit(r.geturl()).hostname or "").lower()
-                        if not re.search(r"(^|\.)(divarcdn\.com|divar\.ir|sheypoor\.com|sheypoor\.ir)$", final):
-                            break  # تغییر مسیر به میزبان دیگر (جلوگیری از سوءاستفاده برای دسترسی به نشانی‌های داخلی)
-                        data = r.read(6_000_000)
-                    break
-                except urllib.error.HTTPError as e:
-                    gone = e.code in (404, 410)
-                    break
-                except Exception:  # noqa: BLE001
-                    continue
-            if gone:
-                self.recheck_by_image(u)
-            # فقط عکس واقعی (JPEG، PNG، WebP، GIF) ذخیره و نمایش داده می‌شود
-            if data and not (data[:3] == b"\xff\xd8\xff" or data[:4] == b"\x89PNG" or data[8:12] == b"WEBP" or data[:4] == b"GIF8"):
-                data = None
-            if data:
-                self.prune_imgcache(cache)
-            if not data:
-                self.send_response(502)
-                self.end_headers()
-                return None
-            f.write_bytes(data)
+            if not IMG_PROXY_SEM.acquire(timeout=0.5):
+                return self.busy_503()
+            try:
+                return self.image_fetch(u, w, host, f)
+            finally:
+                IMG_PROXY_SEM.release()
+        return self.image_send(f, w)
+
+    def busy_503(self):
+        self.send_response(503)
+        self.send_header("retry-after", "2")
+        self.send_header("cache-control", "no-store")
+        self.send_header("content-length", "0")
+        self.end_headers()
+        return None
+
+    def image_fetch(self, u, w, host, f):
+        """دریافت عکس از منبع (حداکثر ۵ ثانیه)، ذخیره در کش و ارسال."""
+        from divar_client import NET, _opener, _system_proxies
+        req = urllib.request.Request(u, headers={"user-agent": "Mozilla/5.0", "referer": "https://divar.ir/" if "divar" in host else "https://www.sheypoor.com/"})
+        data, gone = None, False
+        for proxy in [NET["proxy"]] + (["none"] if NET["proxy"] == "auto" and _system_proxies() else []):
+            try:
+                with _opener(proxy).open(req, timeout=5) as r:
+                    final = (urllib.parse.urlsplit(r.geturl()).hostname or "").lower()
+                    if not re.search(r"(^|\.)(divarcdn\.com|divar\.ir|sheypoor\.com|sheypoor\.ir)$", final):
+                        break  # تغییر مسیر به میزبان دیگر (جلوگیری از سوءاستفاده برای دسترسی به نشانی‌های داخلی)
+                    data = r.read(6_000_000)
+                break
+            except urllib.error.HTTPError as e:
+                gone = e.code in (404, 410)
+                break
+            except Exception:  # noqa: BLE001
+                continue
+        if gone:
+            self.recheck_by_image(u)
+        # فقط عکس واقعی (JPEG، PNG، WebP، GIF) ذخیره و نمایش داده می‌شود
+        if data and not (data[:3] == b"\xff\xd8\xff" or data[:4] == b"\x89PNG" or data[8:12] == b"WEBP" or data[:4] == b"GIF8"):
+            data = None
+        if not data:
+            self.send_response(502)
+            self.end_headers()
+            return None
+        f.write_bytes(data)
+        return self.image_send(f, w)
+
+    def image_send(self, f, w):
         data = f.read_bytes()
         # نسخهٔ کوچک برای کارت‌ها (w=360/560/800): چند برابر کم‌حجم‌تر از عکس کامل؛ یک بار ساخته و کش می‌شود
         try:
@@ -1050,25 +1124,101 @@ class Handler(BaseHTTPRequestHandler):
             d["contact_mode"] = disp["contact_mode"]
         return d
 
+    def render_page(self, p, url, pu):
+        """صفحهٔ سئوی آماده (آگهی، محله، راهنما) با قالب app.html؛ برای آگهی، دادهٔ آن هم در صفحه گذاشته می‌شود."""
+        tpl = self.page_html((ROOT / "app.html").read_bytes()).decode()
+        body = seo.render(tpl, p, VERSION)
+        mad = re.fullmatch(r"/ad/([\w-]+)", url.path)
+        if mad:
+            # دادهٔ آگهی همراه خود صفحه می‌آید (یک رفت‌وبرگشت کمتر) و جای صفحه تا آماده شدن اسکلت خاکستری است، نه متن خام
+            pre = self.listing_payload(mad.group(1), pu)
+            if pre:
+                js = json.dumps({"id": mad.group(1), "data": pre}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+                body = body.replace("</head>", f"<script>window.AD_PRELOAD={js};</script>\n</head>", 1)
+            if pu and pu.get("active"):
+                body = sitepage.mark_sub(body)
+            body = body.replace('<main id="view" tabindex="-1"></main>',
+                                '<main id="view" tabindex="-1"><div class="wrap ad"><div class="skeleton" style="height:440px;margin-top:22px"></div>'
+                                '<div class="skeleton" style="height:120px;margin-top:22px"></div></div></main>', 1)
+        return body
+
+    def ad_page(self, url, pu):
+        """صفحهٔ آگهی برای کش مهمان: («ok», html) یا («redirect», نشانی) یا («none», None) که مسیر عادی را ادامه می‌دهد."""
+        p = seo.page(self.app, self.base_url(), url.path)
+        if p is None:
+            return ("none", None)
+        if p.get("redirect"):
+            return ("redirect", urllib.parse.quote(p["redirect"], safe="/"))
+        return ("ok", self.render_page(p, url, pu))
+
+    def site_body(self, fname, page, qs, mad, url):
+        """HTML کامل یکی از صفحه‌های سایت با دادهٔ واقعی تزریق‌شده؛ None یعنی آگهی پیدا نشد."""
+        data = sitepage.boot(self, page, qs)
+        if page == "property" and mad and not data.get("property"):
+            return None
+        body = sitepage.inject(self.versioned((ROOT / fname).read_bytes()), data).decode()
+        # فهرست محله‌ها فایل جدا و ماندگار در کش، درست پیش از data.js (پس از نمایش صفحه)
+        body = body.replace('<script src="/assets/site/js/data.js', f'<script src="/boot/regions.js?v={sitepage.regions_js(self.app)[0]}"></script>\n  <script src="/assets/site/js/data.js', 1)
+        ua = self.headers.get("user-agent") or ""
+        if page == "home" and self.base_url().startswith("https://") and sitepage.cached("public-base", 3600, lambda: self.app.store.get_setting("public_base")) != self.base_url():
+            self.app.store.set_setting("public_base", self.base_url())   # برای گزارش IndexNow
+            sitepage._CACHE["public-base"] = (time.time(), self.base_url())
+        if page == "home" and re.search(r"bot|crawl|spider|slurp|lighthouse|pagespeed|headless|gtmetrix|preview", ua, re.I):
+            body = sitepage.html_class(body, "intro-fast")   # خزنده‌ها و ابزارهای سنجش سرعت پردهٔ ابتدایی را نمی‌بینند
+        if page == "home":
+            # شمارنده‌های بالای صفحه با عدد واقعی در خود HTML (نه «۰» تا اجرای اسکریپت)
+            stt = data.get("stats") or {}
+            body = re.sub(r'data-count="0" data-stat="(\w+)" data-suffix="">۰</b>',
+                          lambda m: f'data-count="{int(stt.get(m.group(1)) or 0)}" data-stat="{m.group(1)}" data-suffix="">{sitepage.fa_num(int(stt.get(m.group(1)) or 0))}</b>', body)
+            body = body.replace("<!--FM_ARTICLES-->", sitepage.articles_html(self.app), 1)
+            body = body.replace("<!--FM_VIDEO-->", sitepage.video_html(self.app), 1)   # تنظیمات سایت از کش ۶۰ ثانیه‌ای
+            tk = sitepage.ticker_html(self.app)   # نوار متحرک: نبض واقعی بازار به جای شعار
+            if tk:
+                body = re.sub(r'(<div class="marquee__track" data-marquee-track>).*?(</div>)', lambda m: m.group(1) + tk + m.group(2), body, count=1, flags=re.S)
+        # سربرگ سئو (عنوان، توضیح، پیوند متعارف، دادهٔ ساختاریافته) و متن کامل برای خزنده‌ها و دستیارهای هوش مصنوعی؛
+        # متن برای کاربر جمع است و با یک کلیک باز می‌شود
+        # صفحهٔ «قیمت از دید آسمان» عنوان و پیوند متعارف خودش را دارد (نه سئوی صفحهٔ اصلی)
+        sp = (sitepage.cached("seo-home|" + self.base_url(), 120, lambda: seo.page(self.app, self.base_url(), "/")) if page == "home"
+              else seo.page(self.app, self.base_url(), url.path if mad else "") if page not in ("sky", "article") else None)
+        if page == "article":
+            ar = self.app.store.q("SELECT * FROM articles WHERE slug='asansor-arzesh'", one=True)
+            vid = seo.article_video(dict(ar) if ar else {}, "آسانسور ارزش")
+            body = body.replace("<!--FM_ART_VIDEO-->", vid, 1)
+        if page == "article":   # مقالهٔ تعاملی: پیوند متعارف و دادهٔ ساختاریافتهٔ مقاله
+            ld = json.dumps({"@context": "https://schema.org", "@type": "Article", "headline": "آسانسور ارزش: هر طبقه و هر جهت ساختمان چقدر می‌ارزد؟",
+                             "inLanguage": "fa-IR", "mainEntityOfPage": self.base_url() + url.path,
+                             "publisher": {"@type": "Organization", "name": "فرصت ملک"}}, ensure_ascii=False)
+            body = body.replace("</head>", f'  <link rel="canonical" href="{self.base_url()}{url.path}" />\n  <script type="application/ld+json">{ld}</script>\n</head>', 1)
+        if page == "sky":   # پیوند متعارف برای صفحهٔ قیمت محله‌ها
+            body = body.replace("</head>", f'  <link rel="canonical" href="{self.base_url()}/sky.html" />\n</head>', 1)
+        if sp:
+            body = seo.render(body, {**sp, "hash": ""}, VERSION)
+            fold = (f'<section class="seo-text" id="seoText"><div class="wrap"><details class="seo-fold"><summary>'
+                    f'{"دربارهٔ بازار ملک و فرصت‌های امروز" if page == "home" else "خلاصهٔ تحلیل این آگهی"}'
+                    f'<small>برای خواندن کامل بزنید</small></summary><div class="seo-fold__body">{sp["body"]}</div></details></div></section>\n')
+            body = body.replace('<footer class="foot', fold + '    <footer class="foot', 1)
+        return body
+
     def queue_recheck(self, ids):
-        """آگهی‌ها در صف بازبینی فوری؛ اگر در منبع حذف شده باشند وضعیتشان «حذف‌شده» می‌شود و از سایت می‌روند."""
-        a = self.app
-        again = a.store.get_setting("recheck_wanted") or []
-        new = [i for i in ids if i not in again]
-        if new:
-            a.store.set_setting("recheck_wanted", (new + again)[:300])
-            a.ingest.poke()
+        """آگهی‌ها در صف بازبینی فوری؛ اگر در منبع حذف شده باشند وضعیتشان «حذف‌شده» می‌شود و از سایت می‌روند.
+        در حافظه جمع و هر ۲۰ ثانیه یک‌جا در تنظیمات نوشته می‌شود (نه یک نوشتن با هر بازدید صفحهٔ آگهی)."""
+        with RECHECK_LOCK:
+            for i in ids:
+                if i not in RECHECK_PENDING:
+                    RECHECK_PENDING.append(i)
+            del RECHECK_PENDING[300:]
+        _ensure_recheck_loop(self.app)
 
     def recheck_by_image(self, u):
         """عکس آگهی در دیوار/شیپور دیگر نیست: معمولاً یعنی آگهی حذف شده؛ آگهی‌های صاحب این عکس بازبینی می‌شوند."""
         name = urllib.parse.urlsplit(u).path.rsplit("/", 1)[-1]
         if len(name) < 8 or "%" in name:
             return
-        now = int(time.time())
-        rows = self.app.store.q("""SELECT id FROM listings WHERE status='active' AND (images LIKE ? OR image LIKE ?)
-                                   AND COALESCE(checked_at, detail_at, 0) < ? LIMIT 5""",
-                                (f"%{name}%", f"%{name}%", now - 3600))
-        self.queue_recheck([r["id"] for r in rows])
+        # جست‌وجوی LIKE روی کل جدول در مسیر درخواست نیست: نام عکس در صف می‌رود و رشتهٔ پس‌زمینه بررسی می‌کند
+        with RECHECK_LOCK:
+            if name not in RECHECK_NAMES and len(RECHECK_NAMES) < 200:
+                RECHECK_NAMES.append(name)
+        _ensure_recheck_loop(self.app)
 
     def listing_payload(self, lid, u):
         """دادهٔ کامل صفحهٔ یک آگهی (همان پاسخ /api/listing) برای کاربر u؛ None اگر نبود."""
@@ -1122,7 +1272,8 @@ class Handler(BaseHTTPRequestHandler):
     def api_get(self, path, qs):
         a = self.app
         if path == "/api/config":
-            return self.send_json(a.public_config(self.is_local()))
+            local = self.is_local()
+            return self.send_json(sitepage.cached(f"config|{int(local)}", 60, lambda: a.public_config(local)), cache=PUBLIC_CACHE)
         if path == "/api/pay/bezan/hook":
             return self.api_post(path, {})
         if path == "/api/pay/sms":
@@ -1164,7 +1315,13 @@ class Handler(BaseHTTPRequestHandler):
             qs = dict(qs); qs.pop("_lite", None)
             if qs.get("sus") and not sub:
                 qs.pop("sus")
-            r = a.store.search(qs)
+            if qs.get("sort") == "drop_new" and qs.get("drop_info"):
+                # نوار «تازه ارزان‌شده‌ها»ی صفحهٔ اول: نتیجهٔ جست‌وجو (پیش از اعمال قفل کاربر) ۳۰ ثانیه مشترک است
+                import copy
+                key = "drops|" + urllib.parse.urlencode(sorted(qs.items()))
+                r = copy.deepcopy(sitepage.cached(key, 30, lambda: a.store.search(qs)))
+            else:
+                r = a.store.search(qs)
             if qs.get("owner") and not sub:   # فیلتر «آگهی‌های شخصی» ویژهٔ مشترکان: فقط تعداد نتیجه
                 return self.send_json({**r, "items": [], "points": [], "locked_more": r["total"], "owner_locked": True, "sub": False})
             free = int(a.billing.cfg().get("free_results") or 0)
@@ -1185,9 +1342,10 @@ class Handler(BaseHTTPRequestHandler):
                 d.pop("attributes", None)
                 d.pop("feat", None)
                 d.pop("explain", None)
-            return self.send_json(r)
+            # مهمان: کش کوتاه مرورگر؛ با Vary تا پس از ورود، نسخهٔ مهمان از کش مرورگر نیاید
+            return self.send_json(r, cache=None if u else PUBLIC_CACHE, vary="X-User-Token")
         if path == "/api/stats":   # آمار سنگین کل جدول: ۶۰ ثانیه نگه داشته می‌شود
-            return self.send_json(sitepage.cached("api-stats", 60, a.store.stats))
+            return self.send_json(sitepage.stats(a.store), cache=PUBLIC_CACHE)
         if path == "/api/page":  # راهنماها و مقاله‌ها برای نمایش درون برنامه
             p = seo.page(a, self.base_url(), qs.get("path") or "")
             if not p or p.get("kind") != "content":
@@ -1540,6 +1698,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("رمز دست‌کم ۶ نویسه باشد")
                 salt = secrets.token_hex(8)
                 s.set_setting("admin", {"salt": salt, "hash": hash_pw(data["new_password"], salt)})
+            sitepage.invalidate("config|")   # تغییر تعرفه، روش پرداخت یا تنظیم سایت فوراً در /api/config دیده شود
+            sitepage.invalidate("site-setting")
             return self.send_json({"ok": True})
         if path == "/api/admin/ingest":
             if data.get("proxy") and data["proxy"] not in ("auto", "none") and not re.match(r"^https?://", data["proxy"]):
@@ -1666,6 +1826,29 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json({"error": "مسیر نامعتبر"}, 404)
 
 
+def warm_up(port, app):
+    """گرم کردن کش‌ها پس از هر راه‌اندازی (مثلاً پس از به‌روزرسانی خودکار): نخستین بازدیدکننده صفحهٔ آماده می‌گیرد.
+    با همان نشانی عمومی سایت (اگر ثبت شده) درخواست می‌دهد تا کلیدهای کش با درخواست‌های واقعی یکی باشند."""
+    time.sleep(1.0)
+    base = ""
+    try:
+        base = app.store.get_setting("public_base") or ""
+    except Exception:  # noqa: BLE001
+        pass
+    parts = urllib.parse.urlsplit(base) if base.startswith("http") else None
+    if not (parts and parts.hostname):   # فقط روی سایت منتشرشده (پشت Caddy)؛ روی رایانهٔ توسعه لازم نیست
+        return
+    hdr = {"user-agent": "forsatmelk-warmup", "host": parts.netloc, "x-forwarded-proto": parts.scheme,
+           "x-forwarded-for": "127.0.0.1"}   # مثل درخواست‌های پشت Caddy، تا کلیدهای کش با درخواست‌های واقعی یکی باشد
+    for path in ("/api/stats", "/api/config", "/"):
+        try:
+            req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", headers=hdr)
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=60) as r:
+                r.read()
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def main():
     ap = argparse.ArgumentParser(description="سرور فرصت ملک")
     ap.add_argument("--host", default=os.environ.get("ARA_HOST", "127.0.0.1"))
@@ -1696,6 +1879,8 @@ def main():
     print("=" * 56, flush=True)
     if not args.no_browser:
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
+    threading.Thread(target=warm_up, args=(args.port, Handler.app), name="warm-up", daemon=True).start()
+    threading.Thread(target=_imgcache_prune_loop, args=(Handler.app,), name="imgcache-prune", daemon=True).start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
