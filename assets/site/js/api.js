@@ -23,8 +23,18 @@ FM.api = (function () {
   function json(r) {
     return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || "خطا در ارتباط با سرور"); return j; });
   }
-  var get = function (path, q) { return fetch("/api/" + path + (q ? "?" + qs(q) : ""), { headers: H(), cache: "no-store" }).then(json); };
-  var post = function (path, body) { return fetch("/api/" + path, { method: "POST", headers: H(), body: JSON.stringify(body || {}) }).then(json); };
+  // سقف زمانی هر درخواست ۱۲ ثانیه (ارسال عکس ۶۰ ثانیه)؛ پس از آن پیام «دوباره امتحان کنید» نشان داده می‌شود
+  FM.SLOW_MSG = "ارتباط با سرور کند است؛ دوباره امتحان کنید";
+  function tfetch(url, opt) {
+    if (typeof AbortController === "undefined") return fetch(url, opt);
+    var ac = new AbortController(), big = typeof opt.body === "string" && opt.body.length > 200000;
+    var t = setTimeout(function () { ac.abort(); }, big ? 60000 : 12000);
+    opt.signal = ac.signal;
+    return fetch(url, opt).then(function (r) { clearTimeout(t); return r; },
+      function (e) { clearTimeout(t); throw (e && e.name === "AbortError") ? new Error(FM.SLOW_MSG) : e; });
+  }
+  var get = function (path, q) { return tfetch("/api/" + path + (q ? "?" + qs(q) : ""), { headers: H(), cache: "no-store" }).then(json); };
+  var post = function (path, body) { return tfetch("/api/" + path, { method: "POST", headers: H(), body: JSON.stringify(body || {}) }).then(json); };
   var sess = function (r) { tok.set(r.token); me = r.user; return Object.assign({}, r.user, { trial_started: r.trial_days || 0 }); };
 
   return {

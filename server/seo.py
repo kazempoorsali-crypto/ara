@@ -749,7 +749,8 @@ def _fill(app, text: str) -> str:
     for k, v in (("OPP", th["opp"]), ("GOLD", th["gold"]), ("SUS", th["sus"])):
         text = text.replace(f"__{k}__", fa(round(float(v) * 100)) + "٪")
     if "__" in text:  # عددهای زندهٔ سایت برای متن مقاله‌ها و راهنماها
-        stt = app.store.stats()
+        import sitepage
+        stt = sitepage.stats(app.store)   # همان آمار کش‌شده (نه تجمیع کل جدول با هر صفحهٔ راهنما)
         for k, v in (("LISTINGS", fa(stt.get("total") or 0)), ("OPPS", fa(stt.get("deals") or 0)),
                      ("CITIES", fa(len(stt.get("cities") or {}))), ("UPDATED", jdate(_updated(app.store)))):
             text = text.replace(f"__{k}__", v)

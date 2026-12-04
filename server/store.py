@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import queue
 import sqlite3
 import statistics
 import threading
@@ -58,11 +59,41 @@ COLUMNS = ["id", "source", "token", "url", "vertical", "category", "kind", "deal
            "area", "rooms", "year", "mileage", "floor", "brand", "gearbox", "fuel", "color", "body",
            "amenities", "attributes", "images", "image", "lat", "lng", "latlng_exact", "seller_type", "time_text",
            "first_seen", "last_seen", "detail_at", "checked_at", "status", "featured", "hidden", "price_drop",
-           "feat", "flags", "excluded", "fair_ppm", "fair_price", "discount", "score", "confidence", "explain", "label", "settlement", "phone", "address", "posted_at", "presale"]
+           "feat", "flags", "excluded", "fair_ppm", "fair_price", "discount", "score", "confidence", "explain", "label", "settlement", "phone", "address", "posted_at", "presale", "last_drop_at"]
 JSON_COLS = {"amenities", "attributes", "images", "feat", "flags", "explain"}
 NEW_COLS = {"feat": "TEXT", "flags": "TEXT", "excluded": "INTEGER DEFAULT 0", "fair_ppm": "REAL", "fair_price": "REAL",
             "discount": "REAL", "score": "REAL", "confidence": "TEXT", "explain": "TEXT", "label": "TEXT", "settlement": "TEXT", "phone": "TEXT", "address": "TEXT", "posted_at": "INTEGER",
-            "user_review": "INTEGER DEFAULT 0", "presale": "INTEGER DEFAULT 0"}
+            "user_review": "INTEGER DEFAULT 0", "presale": "INTEGER DEFAULT 0", "last_drop_at": "INTEGER"}
+
+# شاخص‌های پرس‌وجوهای پرتکرار صفحهٔ اول، جست‌وجو، صفحهٔ آگهی و حساب کاربر
+INDEXES = (
+    "CREATE INDEX IF NOT EXISTS ix_l_active_score ON listings(status, hidden, vertical, score DESC)",
+    "CREATE INDEX IF NOT EXISTS ix_l_active_loc ON listings(status, hidden, city_key, district)",
+    "CREATE INDEX IF NOT EXISTS ix_l_source_seen ON listings(source, last_seen)",
+    "CREATE INDEX IF NOT EXISTS ix_l_active_drop ON listings(status, hidden, price_drop)",
+    "CREATE INDEX IF NOT EXISTS ix_l_last_drop ON listings(status, hidden, last_drop_at DESC)",
+    "CREATE INDEX IF NOT EXISTS ix_ph_listing_at ON price_history(listing_id, at DESC)",
+    "CREATE INDEX IF NOT EXISTS ix_market_loc ON market(city_key, district)",
+    "CREATE INDEX IF NOT EXISTS ix_payments_phone ON payments(phone)",
+    "CREATE INDEX IF NOT EXISTS ix_sessions_phone ON user_sessions(phone)",
+)
+
+BUSY_MS = 5000          # هیچ نوشتنی بیش از ۵ ثانیه منتظر قفل نمی‌ماند (پیش‌تر ۳۰ ثانیه)
+READ_POOL = 24          # بیشینهٔ اتصال‌های خواندنی بیکار در استخر
+
+
+def _configure_conn(conn, readonly=False):
+    """تنظیم یکسان همهٔ اتصال‌های SQLite (نویسنده، خواننده‌ها و فرایند جدای ارزش‌گذاری)."""
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA synchronous=NORMAL")      # در WAL امن است و fsync هر commit را حذف می‌کند
+    conn.execute("PRAGMA cache_size=-64000")       # ۶۴ مگابایت کش صفحه برای هر اتصال
+    conn.execute("PRAGMA temp_store=MEMORY")
+    conn.execute("PRAGMA mmap_size=268435456")     # ۲۵۶ مگابایت نگاشت حافظه
+    conn.execute(f"PRAGMA busy_timeout={BUSY_MS}")
+    if readonly:
+        conn.execute("PRAGMA query_only=ON")       # خواننده هرگز قفل نوشتن نمی‌گیرد
+    conn.row_factory = sqlite3.Row
+    return conn
 
 
 def primary_price(d: dict) -> float | None:
@@ -77,11 +108,13 @@ class Store:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
-        self.db = sqlite3.connect(str(path), check_same_thread=False, timeout=30)
-        self.db.row_factory = sqlite3.Row
+        # یک اتصال نویسنده (فقط برای نوشتن‌های کوتاه، با self.lock) و استخری از اتصال‌های خواندنی بدون قفل سراسری
+        self.db = _configure_conn(sqlite3.connect(str(path), check_same_thread=False, timeout=BUSY_MS / 1000))
+        self.conn = self.db
         self.lock = threading.RLock()
+        self._readers: queue.LifoQueue = queue.LifoQueue()
+        self._local = threading.local()
         with self.lock:
-            self.db.execute("PRAGMA journal_mode=WAL")
             self.db.executescript(SCHEMA)
             have = {r[1] for r in self.db.execute("PRAGMA table_info(listings)")}
             for col, typ in NEW_COLS.items():  # ارتقای پایگاه داده نسخه قبل
@@ -89,15 +122,46 @@ class Store:
                     self.db.execute(f"ALTER TABLE listings ADD COLUMN {col} {typ}")
                     if col == "presale":  # آگهی‌های موجود: از ویژگی‌های استخراج‌شده
                         self.db.execute("""UPDATE listings SET presale=1 WHERE feat LIKE '%"market_flags"%' AND feat LIKE '%"presale"%'""")
+                    if col == "last_drop_at":   # یک بار: زمان آخرین کاهش قیمت از تاریخچه (جای زیرپرس‌وجوی کند مرتب‌سازی)
+                        self.db.execute("""UPDATE listings SET last_drop_at=(SELECT MAX(at) FROM price_history ph WHERE ph.listing_id=listings.id)
+                                           WHERE price_drop > 0""")
             self.db.execute("CREATE INDEX IF NOT EXISTS ix_l_score ON listings(score)")
+            for sql in INDEXES:
+                self.db.execute(sql)
             self.db.commit()
         self._median_cache = (0, {})
 
     # ---------------------------------------------------------- helpers
+    def _reader(self):
+        try:
+            return self._readers.get_nowait()
+        except queue.Empty:
+            return _configure_conn(sqlite3.connect(str(self.path), check_same_thread=False, timeout=BUSY_MS / 1000), readonly=True)
+
     def q(self, sql, args=(), one=False):
-        with self.lock:
-            cur = self.db.execute(sql, args)
-            rows = cur.fetchall()
+        """خواندن بدون قفل سراسری: هر رشته یک اتصال خواندنی جدا از استخر می‌گیرد (WAL: خواننده‌ها منتظر نویسنده نمی‌مانند).
+        سرور برای هر درخواست رشتهٔ تازه می‌سازد، پس اتصال‌ها در استخر بازمصرف می‌شوند نه در threading.local."""
+        held = getattr(self._local, "conn", None)
+        if held is not None:   # همان رشته در میانهٔ خواندن تو در تو
+            rows = held.execute(sql, args).fetchall()
+            return (rows[0] if rows else None) if one else rows
+        conn = self._reader()
+        self._local.conn = conn
+        try:
+            rows = conn.execute(sql, args).fetchall()
+        except sqlite3.OperationalError as e:
+            if "readonly" in str(e) or "query_only" in str(e) or "attempt to write" in str(e):
+                with self.lock:   # پرس‌وجوی نوشتنی که از راه q آمده: روی اتصال نویسنده
+                    rows = self.db.execute(sql, args).fetchall()
+                    self.db.commit()
+            else:
+                raise
+        finally:
+            self._local.conn = None
+            if self._readers.qsize() < READ_POOL:
+                self._readers.put(conn)
+            else:
+                conn.close()
         return (rows[0] if rows else None) if one else rows
 
     def x(self, sql, args=()):
@@ -105,6 +169,17 @@ class Store:
             cur = self.db.execute(sql, args)
             self.db.commit()
             return cur
+
+    def batch(self, sql, rows, size=100, pause=0.05):
+        """نوشتن انبوه در تراکنش‌های کوچک (۱۰۰ ردیف) با مکث کوتاه بین آن‌ها، تا قفل نوشتن هر بار فقط چند میلی‌ثانیه گرفته شود."""
+        rows = list(rows)
+        for i in range(0, len(rows), size):
+            with self.lock:
+                self.db.executemany(sql, rows[i:i + size])
+                self.db.commit()
+            if pause and i + size < len(rows):
+                time.sleep(pause)
+        return len(rows)
 
     @staticmethod
     def row_to_dict(r) -> dict:
@@ -154,6 +229,7 @@ class Store:
                 result = "updated"
                 if new_pp < old_pp:
                     merged["price_drop"] = round((old_pp - new_pp) / old_pp, 4)
+                    merged["last_drop_at"] = now
                 self.x("INSERT INTO price_history VALUES(?,?,?,?,?)",
                        (d["id"], now, merged.get("price"), merged.get("deposit"), merged.get("rent")))
             merged["last_seen"] = now
@@ -286,8 +362,7 @@ class Store:
             from districts import matches
             ds = [x.strip() for x in f["district"].split(",") if x.strip()][:12]
             cities = [c.strip() for c in str(f.get("city") or "").split(",") if c.strip()]
-            cand = [r[0] for r in self.q("SELECT DISTINCT district FROM listings WHERE district IS NOT NULL AND district != ''"
-                                         + (f" AND city_key IN ({','.join('?' * len(cities))})" if cities else ""), cities)]
+            cand = self.distinct_districts(cities)
             hit = [d for d in cand if any(matches(w, d) for w in ds)] or ds
             add(f"district IN ({','.join('?' * len(hit))})", *hit)
         if f.get("dq"):
@@ -317,7 +392,7 @@ class Store:
                  "cheap": "pp IS NULL, pp ASC", "exp": "pp DESC", "area_asc": "area IS NULL, area ASC", "age_asc": "year IS NULL, year DESC", "exp": "pp DESC", "ppm": "ppm IS NULL, ppm ASC", "area": "area DESC",
                  "drop": "price_drop DESC",
                  # تازه‌ترین کاهش قیمت اول (آخرین تغییر ثبت‌شده در تاریخچهٔ قیمت)
-                 "drop_new": "(SELECT MAX(at) FROM price_history ph WHERE ph.listing_id = listings.id) DESC, price_drop DESC"}.get(f.get("sort") or "score", "score IS NULL, score DESC, discount DESC")
+                 "drop_new": "last_drop_at IS NULL, last_drop_at DESC, price_drop DESC"}.get(f.get("sort") or "score", "score IS NULL, score DESC, discount DESC")
         lite = bool(f.get("_lite"))  # فقط چند آگهی (مثلاً «مشابه‌ها»): بدون شمارش کل و بدون ۳۰۰۰ نقطهٔ نقشه
         limit = max(1, min(int(f.get("limit") or 24), 60))
         offset = max(0, int(f.get("offset") or 0))
@@ -325,24 +400,61 @@ class Store:
         total = len(items) + offset if lite else self.q(f"SELECT COUNT(*) n FROM listings WHERE {w}", args, one=True)["n"]
         for d in items:
             d["verdict"] = self.verdict(d)
-        points = [] if lite or str(f.get("points")) == "0" else \
+        # نقطه‌های نقشه (تا ۳۰۰۰) فقط وقتی صریحاً points=1 خواسته شود (نقشهٔ جست‌وجو)؛ فهرست‌ها و صفحهٔ اول هرگز
+        points = [] if lite or str(f.get("points") or "").lower() not in ("1", "true", "yes") else \
             [dict(r) for r in self.q(f"SELECT id,lat,lng,deal,pp,price,deposit,rent,vertical,city_key,score,label FROM listings WHERE {w} AND lat IS NOT NULL LIMIT 3000", args)]
         if f.get("drop_info"):
+            infos = self.last_drops(items)   # یک پرس‌وجو برای همه (نه یکی برای هر آگهی)
             for d in items:
-                d["drop_info"] = self.last_drop(d)
+                d["drop_info"] = infos.get(d["id"])
         for d in items:
             d.pop("description", None)
             d["images"] = d["images"][:8 if f.get("imgs") else 1]   # imgs=1: عکس‌های بیشتر برای نمایش چرخشی گالری
         return {"total": total, "items": items, "points": points}
 
-    def last_drop(self, d: dict) -> dict | None:
-        """آخرین کاهش قیمت از تاریخچه: قیمت قبلی، قیمت بعد از کاهش و زمان آن (فقط داده‌های ثبت‌شده؛ چیزی ساخته نمی‌شود)."""
-        rows = self.q("SELECT at,price,deposit,rent FROM price_history WHERE listing_id=? ORDER BY at DESC LIMIT 8", (d["id"],))
+    _dist_cache: dict = {}
+
+    def distinct_districts(self, cities=()) -> list:
+        """نام محله‌های موجود (برای تطبیق نام محلهٔ جست‌وجو)؛ ۵ دقیقه در حافظه نگه داشته می‌شود."""
+        key = ",".join(sorted(cities))
+        hit = self._dist_cache.get(key)
+        if hit and time.time() - hit[0] < 300:
+            return hit[1]
+        val = [r[0] for r in self.q("SELECT DISTINCT district FROM listings WHERE district IS NOT NULL AND district != ''"
+                                    + (f" AND city_key IN ({','.join('?' * len(cities))})" if cities else ""), list(cities))]
+        if len(self._dist_cache) > 200:
+            self._dist_cache.clear()
+        self._dist_cache[key] = (time.time(), val)
+        return val
+
+    def last_drops(self, items) -> dict:
+        """آخرین کاهش قیمت چند آگهی با یک پرس‌وجو: id ← {prev, now, at, pct} (همان نتیجهٔ last_drop برای هر آگهی)."""
+        ids = [d["id"] for d in items]
+        if not ids:
+            return {}
+        hist: dict = {}
+        for r in self.q(f"""SELECT listing_id, at, price, deposit, rent FROM price_history
+                            WHERE listing_id IN ({','.join('?' * len(ids))}) ORDER BY listing_id, at DESC""", ids):
+            h = hist.setdefault(r["listing_id"], [])
+            if len(h) < 8:
+                h.append(r)
+        out = {}
+        for d in items:
+            out[d["id"]] = self._drop_from(d, hist.get(d["id"], []))
+        return out
+
+    @staticmethod
+    def _drop_from(d, rows):
         pps = [(r["at"], primary_price({"deal": d.get("deal"), "price": r["price"], "deposit": r["deposit"], "rent": r["rent"]})) for r in rows]
         for (at_new, pp_new), (_, pp_old) in zip(pps, pps[1:]):
             if pp_new and pp_old and pp_new < pp_old * 0.999:
                 return {"prev": pp_old, "now": pp_new, "at": at_new, "pct": round((pp_old - pp_new) / pp_old, 4)}
         return None
+
+    def last_drop(self, d: dict) -> dict | None:
+        """آخرین کاهش قیمت از تاریخچه: قیمت قبلی، قیمت بعد از کاهش و زمان آن (فقط داده‌های ثبت‌شده؛ چیزی ساخته نمی‌شود)."""
+        rows = self.q("SELECT at,price,deposit,rent FROM price_history WHERE listing_id=? ORDER BY at DESC LIMIT 8", (d["id"],))
+        return self._drop_from(d, rows)
 
     # ---------------------------------------------------------- stats
     def stats(self) -> dict:
@@ -395,6 +507,10 @@ class Store:
         extra = " AND kind NOT IN ('discover','test','sms')" if ads_only else ""
         return self.q(f"SELECT COUNT(*) n FROM requests_log WHERE at > ?{extra}", (int(time.time()) - seconds,), one=True)["n"]
 
+    _log_pruned = 0.0
+
     def log_request(self, kind, ok, note=""):
         self.x("INSERT INTO requests_log VALUES(?,?,?,?)", (int(time.time()), kind, int(ok), note[:300]))
-        self.x("DELETE FROM requests_log WHERE at < ?", (int(time.time()) - 7 * 86400,))
+        if time.time() - self._log_pruned > 3600:   # پاک‌سازی سوابق قدیمی ساعتی یک بار، نه با هر ثبت
+            self._log_pruned = time.time()
+            self.x("DELETE FROM requests_log WHERE at < ?", (int(time.time()) - 7 * 86400,))

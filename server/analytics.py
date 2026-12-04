@@ -7,9 +7,12 @@
 """
 from __future__ import annotations
 
+import atexit
+import collections
 import hashlib
 import re
 import secrets
+import threading
 import time
 import urllib.parse
 
@@ -95,12 +98,52 @@ KIND_OF_SOURCE = {name: kind for _, name, kind in SOURCES}
 
 
 class Analytics:
+    FLUSH_SEC, FLUSH_N = 10, 50
+
     def __init__(self, store):
         self.store = store
         with store.lock:
             store.db.executescript(SQL)
             store.db.commit()
         self._salt = (time.strftime("%Y-%m-%d"), secrets.token_hex(8))
+        # بازدیدها در حافظه جمع و هر ۱۰ ثانیه (یا هر ۵۰ مورد) یک‌جا نوشته می‌شوند؛ هیچ بازدیدی commit جدا ندارد
+        self._buf = collections.deque()
+        self._dur = {}      # id ← (مدت، vid) برای بازدیدهایی که هنوز نوشته نشده‌اند یا نوشته شده‌اند
+        self._bots = {}     # (روز، ربات، نوع) ← شمار
+        self._mu = threading.Lock()
+        self._kick = threading.Event()
+        r = store.q("SELECT MAX(id) m FROM visits", one=True)
+        self._next_id = int((r["m"] if r else 0) or 0)
+        threading.Thread(target=self._loop, name="analytics-flush", daemon=True).start()
+        atexit.register(self.flush)
+
+    def _loop(self):
+        while True:
+            self._kick.wait(self.FLUSH_SEC)
+            self._kick.clear()
+            try:
+                self.flush()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def flush(self):
+        with self._mu:
+            rows = list(self._buf)
+            self._buf.clear()
+            durs, self._dur = self._dur, {}
+            bots, self._bots = self._bots, {}
+        if not (rows or durs or bots):
+            return
+        with self.store.lock:
+            db = self.store.db
+            if rows:
+                db.executemany("INSERT OR IGNORE INTO visits(id,at,day,vid,sid,path,src,ref,device,browser,os,user,dur) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+            if durs:
+                db.executemany("UPDATE visits SET dur=MAX(dur, ?) WHERE id=? AND vid=?", [(d, i, v) for i, (d, v) in durs.items()])
+            if bots:
+                db.executemany("INSERT INTO bot_hits(day,bot,kind,n) VALUES(?,?,?,?) ON CONFLICT(day,bot) DO UPDATE SET n=n+excluded.n",
+                               [(k[0], k[1], k[2], n) for k, n in bots.items()])
+            db.commit()
 
     def _vid(self, ip, ua):
         day = time.strftime("%Y-%m-%d")
@@ -119,24 +162,34 @@ class Analytics:
             except (TypeError, ValueError):
                 return {"ok": True}
             if vid_id and dur:
-                self.store.x("UPDATE visits SET dur=MAX(dur, ?) WHERE id=? AND vid=?", (dur, vid_id, self._vid(ip, ua)))
+                vid = self._vid(ip, ua)
+                with self._mu:
+                    prev = self._dur.get(vid_id)
+                    self._dur[vid_id] = (max(dur, prev[0] if prev else 0), vid)
             return {"ok": True}
         path = str(data.get("p") or "/")[:200]
         ref = str(data.get("r") or "")[:300]
         src = source_of(ref, host, str(data.get("u") or "")[:60])
         device, browser, os_ = parse_ua(ua)
-        rid = self.store.x("INSERT INTO visits(at,day,vid,sid,path,src,ref,device,browser,os,user) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                           (int(time.time()), time.strftime("%Y-%m-%d"), self._vid(ip, ua), str(data.get("s") or "")[:24], path, src,
-                            (urllib.parse.urlsplit(ref).hostname or "")[:80], device, browser, os_, 1 if user else 0)).lastrowid
+        with self._mu:
+            self._next_id += 1
+            rid = self._next_id
+            self._buf.append((rid, int(time.time()), time.strftime("%Y-%m-%d"), self._vid(ip, ua), str(data.get("s") or "")[:24], path, src,
+                              (urllib.parse.urlsplit(ref).hostname or "")[:80], device, browser, os_, 1 if user else 0, 0))
+            full = len(self._buf) >= self.FLUSH_N
+        if full:
+            self._kick.set()
         return {"ok": True, "id": rid}
 
     def bot_hit(self, ua: str):
         b = bot_of(ua)
         if b:
-            self.store.x("INSERT INTO bot_hits(day,bot,kind,n) VALUES(?,?,?,1) ON CONFLICT(day,bot) DO UPDATE SET n=n+1",
-                         (time.strftime("%Y-%m-%d"), b[0], b[1]))
+            key = (time.strftime("%Y-%m-%d"), b[0], b[1])
+            with self._mu:
+                self._bots[key] = self._bots.get(key, 0) + 1
 
     def report(self, days: int = 30) -> dict:
+        self.flush()   # گزارش مدیر همهٔ بازدیدهای تا همین لحظه را ببیند
         days = max(1, min(365, int(days or 30)))
         since = time.strftime("%Y-%m-%d", time.localtime(time.time() - (days - 1) * 86400))
         q = self.store.q

@@ -89,20 +89,20 @@ class Ingestor:
             st.set_setting("mig_presale_feed", int(time.time()))
         if not st.get_setting("mig_presale_text"):   # پیش‌فروش از متن آگهی هم شناخته می‌شود (نه فقط عنوان)
             rows = st.q("SELECT id, title, description, attributes, feat FROM listings WHERE vertical='estate' AND COALESCE(presale,0)=0")
-            with st.lock:
-                for r in rows:
-                    try:
-                        attrs = json.loads(r["attributes"] or "{}") or {}
-                        feat = json.loads(r["feat"] or "{}") or {}
-                    except Exception:  # noqa: BLE001
-                        continue
-                    blob = f"{catalog.norm(r['title'])} {catalog.norm(r['description'])} " + " ".join(
-                        f"{catalog.norm(k)}: {catalog.norm(v)}" for k, v in (attrs.items() if isinstance(attrs, dict) else []))
-                    if features.presale_signal(blob):
-                        feat["market_flags"] = sorted(set(feat.get("market_flags") or []) | {"presale"})
-                        feat.update(features.presale_info(blob))
-                        st.db.execute("UPDATE listings SET presale=1, feat=? WHERE id=?", (json.dumps(feat, ensure_ascii=False), r["id"]))
-                st.db.commit()
+            ups = []   # محاسبه بیرون از قفل؛ قفل فقط برای نوشتن‌های کوتاه
+            for r in rows:
+                try:
+                    attrs = json.loads(r["attributes"] or "{}") or {}
+                    feat = json.loads(r["feat"] or "{}") or {}
+                except Exception:  # noqa: BLE001
+                    continue
+                blob = f"{catalog.norm(r['title'])} {catalog.norm(r['description'])} " + " ".join(
+                    f"{catalog.norm(k)}: {catalog.norm(v)}" for k, v in (attrs.items() if isinstance(attrs, dict) else []))
+                if features.presale_signal(blob):
+                    feat["market_flags"] = sorted(set(feat.get("market_flags") or []) | {"presale"})
+                    feat.update(features.presale_info(blob))
+                    ups.append((json.dumps(feat, ensure_ascii=False), r["id"]))
+            st.batch("UPDATE listings SET presale=1, feat=? WHERE id=?", ups)
             st.set_setting("mig_presale_text", int(time.time()))
         if not st.get_setting("mig_ingest_on") and os.environ.get("ARA_INGEST_DEFAULT", "1") != "0":
             cur = st.get_setting("ingest")
@@ -114,13 +114,13 @@ class Ingestor:
             st.set_setting("site", {**site, "tagline": "ارزش واقعی ملک، محله به محله"})
         if not st.get_setting("mig_geo_v2"):
             rows = st.q("SELECT id, token, city_key FROM listings WHERE COALESCE(latlng_exact,0)=0")
-            with st.lock:
-                for r in rows:
-                    c = catalog.CITY_BY_KEY.get(r["city_key"])
-                    if c and r["token"]:
-                        lat, lng = catalog.jitter(r["token"], c["lat"], c["lng"], city_key=c["key"])
-                        st.db.execute("UPDATE listings SET lat=?, lng=? WHERE id=?", (lat, lng, r["id"]))
-                st.db.commit()
+            ups = []
+            for r in rows:
+                c = catalog.CITY_BY_KEY.get(r["city_key"])
+                if c and r["token"]:
+                    lat, lng = catalog.jitter(r["token"], c["lat"], c["lng"], city_key=c["key"])
+                    ups.append((lat, lng, r["id"]))
+            st.batch("UPDATE listings SET lat=?, lng=? WHERE id=?", ups)
             st.set_setting("mig_geo_v2", int(time.time()))
 
     # ---------------------------------------------------------- expansion
@@ -264,25 +264,32 @@ class Ingestor:
             self.dirty = 0
             th = self.store.get_setting("thresholds")
             path = getattr(self.store, "path", None)
-            if path and os.environ.get("ARA_VALUE_INPROC") != "1":
-                try:
-                    import concurrent.futures as cf
-                    import multiprocessing as mp
-                    with cf.ProcessPoolExecutor(max_workers=1, mp_context=mp.get_context("spawn")) as ex:
-                        info = ex.submit(_value_proc, str(path), th).result(timeout=1800)
-                    self.store._median_cache = (0, {})
-                    return info
-                except Exception:  # noqa: BLE001  فرایند جدا ممکن نشد: همان روش قبلی
-                    traceback.print_exc()
-            return valuation.recompute(self.store, th)
+            if os.environ.get("ARA_VALUE_INPROC") == "1" or not path:   # فقط برای توسعه/آزمون، به درخواست صریح
+                return valuation.recompute(self.store, th)
+            try:
+                import concurrent.futures as cf
+                import multiprocessing as mp
+                with cf.ProcessPoolExecutor(max_workers=1, mp_context=mp.get_context("spawn")) as ex:
+                    info = ex.submit(_value_proc, str(path), th).result(timeout=1800)
+                self.store._median_cache = (0, {})
+                return info
+            except Exception:  # noqa: BLE001
+                # محاسبهٔ سنگین هرگز در فرایند سرور وب (و روی GIL آن) اجرا نمی‌شود؛ دور بعد دوباره امتحان می‌شود
+                traceback.print_exc()
+                self.dirty = max(self.dirty, 1)
+                return None
         except Exception:
             traceback.print_exc()
             return None
         finally:
             self.valuing.release()
 
+    FIRST_VALUE_DELAY = 180   # نخستین بازمحاسبه ۳ دقیقه پس از راه‌اندازی (نه در ثانیهٔ صفر، هم‌زمان با گرم شدن کش‌ها)
+
     def value_loop(self):
         last = 0
+        if self.stop.wait(self.FIRST_VALUE_DELAY):
+            return
         while not self.stop.is_set():
             # بیش از هر ۵ دقیقه یک بار نه (با دریافت پیوسته، هر ۲۵ تغییر یعنی تقریباً همیشه در حال محاسبه)
             if (self.dirty >= 25 and time.time() - last > 300) or (self.dirty and time.time() - last > 600) or not last:

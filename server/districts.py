@@ -126,9 +126,7 @@ def fix_districts(store) -> dict:
                     stats["inferred"] += 1
         updates += [(x["_new"], x["id"]) for x in items if "_new" in x and x["_new"] != x["district"]]
     if updates:
-        with store.lock:
-            store.db.executemany("UPDATE listings SET district=? WHERE id=?", updates)
-            store.db.commit()
+        store.batch("UPDATE listings SET district=? WHERE id=?", updates)
     stats["updated"] = len(updates)
     return stats
 
@@ -188,9 +186,7 @@ def place_listings(store) -> dict:
         if r["lat"] is None or abs((r["lat"] or 0) - lat) > 1e-5 or abs((r["lng"] or 0) - lng) > 1e-5:
             upd.append((lat, lng, r["id"]))
     if upd:
-        with store.lock:
-            store.db.executemany("UPDATE listings SET lat=?, lng=? WHERE id=?", upd)
-            store.db.commit()
+        store.batch("UPDATE listings SET lat=?, lng=? WHERE id=?", upd)
     store.set_setting("district_centers", centers)
     return {"centers": len(centers), "placed": len(upd)}
 

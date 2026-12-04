@@ -52,7 +52,7 @@ def _trim(d):
 
 def regions(store):
     """استان ← شهرهای دارای آگهی ← محله‌ها با میانهٔ قیمت هر متر (فروش آپارتمان، در نبود آن هر نوع)."""
-    st = store.stats()
+    st = stats(store)
     cities = st.get("cities") or {}
     med = {}
     for r in store.q("SELECT city_key, district, kind, n, median, p25, p75 FROM market WHERE deal='sale' AND district IS NOT NULL AND district != ''"):
@@ -94,29 +94,58 @@ def market_of(store, d):
 
 _CACHE = {}
 _BUSY = set()
+_META = threading.Lock()
+_KEYLOCKS: dict = {}
 
 
 def cached(key, ttl, fn):
-    """نتیجهٔ پرس‌وجوهای سنگین (آمار، محله‌ها، فرصت‌های برتر) چند ثانیه نگه داشته می‌شود تا صفحه سریع باز شود."""
+    """نتیجهٔ پرس‌وجوهای سنگین (آمار، محله‌ها، فرصت‌های برتر) چند ثانیه نگه داشته می‌شود تا صفحه سریع باز شود.
+    تازه: همان. کهنه: همان فوراً (۰ میلی‌ثانیه) و یک رشتهٔ پس‌زمینه تازه‌اش می‌کند.
+    سرد: فقط یک رشته محاسبه می‌کند و بقیهٔ درخواست‌های هم‌زمان منتظر همان نتیجه می‌مانند (نه ۲۰ محاسبهٔ هم‌زمان)."""
     hit = _CACHE.get(key)
     if hit and time.time() - hit[0] < ttl:
         return hit[1]
-    if hit:   # کهنه ولی موجود: همان فوراً برمی‌گردد و نسخهٔ تازه در پس‌زمینه ساخته می‌شود
-        if key not in _BUSY:
-            _BUSY.add(key)
-
+    if hit:
+        with _META:
+            start = key not in _BUSY
+            if start:
+                _BUSY.add(key)
+        if start:
             def refresh():
                 try:
                     _CACHE[key] = (time.time(), fn())
                 except Exception:  # noqa: BLE001
                     pass
                 finally:
-                    _BUSY.discard(key)
-            threading.Thread(target=refresh, daemon=True).start()
+                    with _META:
+                        _BUSY.discard(key)
+            threading.Thread(target=refresh, name=f"swr:{key[:30]}", daemon=True).start()
         return hit[1]
-    val = fn()
-    _CACHE[key] = (time.time(), val)
-    return val
+    with _META:
+        if len(_CACHE) > 600:   # سقف حافظه: کلیدهای کهنه‌تر از ۱۰ دقیقه پاک می‌شوند
+            old = time.time() - 600
+            for k in [k for k, v in list(_CACHE.items()) if v[0] < old]:
+                _CACHE.pop(k, None)
+                _KEYLOCKS.pop(k, None)
+        lk = _KEYLOCKS.setdefault(key, threading.Lock())
+    with lk:
+        hit = _CACHE.get(key)   # رشتهٔ دیگری همین حالا ساخته است
+        if hit:
+            return hit[1]
+        val = fn()
+        _CACHE[key] = (time.time(), val)
+        return val
+
+
+def invalidate(prefix):
+    """پاک کردن کلیدهای کش با این پیشوند (پس از تغییر تنظیمات در پنل)."""
+    for k in [k for k in _CACHE if k.startswith(prefix)]:
+        _CACHE.pop(k, None)
+
+
+def stats(store):
+    """آمار کل آگهی‌ها (پرهزینه: تجمیع کل جدول)؛ مشترک بین صفحهٔ اول، محله‌ها، /api/stats و متن راهنماها."""
+    return cached("stats", 60, store.stats)
 
 
 def common(app):
@@ -125,7 +154,7 @@ def common(app):
 
 def _common(app):
     store = app.store
-    st = store.stats()
+    st = stats(store)
     regs = regions(store)
     th = {**{"opp": 0.15, "gold": 0.22, "over": 0.30}, **(store.get_setting("thresholds") or {})}
     # نوار «نبض امروز بازار»: میانهٔ قیمت هر متر آپارتمان پرآگهی‌ترین شهرها و تعداد فرصت‌های ۲۰٪+ در ۲۴ ساعت (همه از دادهٔ واقعی)
