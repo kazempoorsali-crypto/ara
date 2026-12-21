@@ -32,6 +32,7 @@ from __future__ import annotations
 import bisect
 import heapq
 import json
+import sys
 import math
 import re
 import statistics
@@ -420,6 +421,41 @@ def _presale_fair(items, deal, th):
                     "n": n_ps, "scope": scope, "slope": round(b, 4), "slope_source": src}
 
 
+class _Rec:
+    """یک آگهی در بازمحاسبه با همان رابط دیکشنری (l["x"]، l.get، l["x"] = …، {**l}) ولی با __slots__:
+    حدود یک‌چهارم حافظهٔ یک dict با ده‌ها کلید. برای ~۵۰۰ هزار آگهی چند صد مگابایت کمتر.
+    کلیدی که در فهرست نیست در __dict__ اختیاری می‌نشیند، پس هیچ کلید تازه‌ای خطا نمی‌دهد."""
+    __slots__ = ("_T", "_adj", "_age", "_b", "_base", "_cf", "_cmed", "_cn", "_comp_n", "_comp_v", "_contrib", "_deed_weak", "_disagree", "_disc", "_disc_comp", "_disc_nb", "_district", "_dn", "_fair", "_fair_v", "_flags", "_kg", "_label", "_m", "_model", "_nbref", "_near_sus", "_neff", "_presale", "_ps", "_ps_assumed", "_r", "_rank", "_rank_n", "_ref", "_rps", "_sellers", "_settle", "_sigma", "_sk", "_sk0", "_spatial", "_unc", "_unknown", "_v", "_vb", "_vraw", "_w", "_wb", "_wide", "_x", "area", "city_key", "deal", "district", "feat", "first_seen", "id", "kind", "label", "lat", "lng", "n_images", "negotiable", "posted_at", "pp", "price", "province", "user_review", "__dict__")
+
+    def __getitem__(self, k):
+        try:
+            return getattr(self, k)
+        except AttributeError:
+            raise KeyError(k) from None
+
+    def __setitem__(self, k, v):
+        setattr(self, k, v)
+
+    def __delitem__(self, k):
+        try:
+            delattr(self, k)
+        except AttributeError:
+            raise KeyError(k) from None
+
+    def __contains__(self, k):
+        return hasattr(self, k)
+
+    def get(self, k, default=None):
+        return getattr(self, k, default)
+
+    def keys(self):
+        ks = [k for k in _Rec.__slots__ if k != "__dict__" and hasattr(self, k)]
+        return ks + list(self.__dict__)
+
+
+_INTERN = ("deal", "kind", "province", "city_key", "district", "label")
+
+
 def _mem_log(stage, n):
     """گزارش اوج حافظهٔ فرایند بازمحاسبه در لاگ سرویس (برای پایش مصرف روی سرور)."""
     try:
@@ -474,15 +510,21 @@ def recompute(store, thresholds: dict | None = None) -> dict:
     rows = []
     for r in store.q(f"SELECT {VAL_COLS}, CASE WHEN json_valid(images) THEN json_array_length(images) ELSE 0 END AS n_images "
                      "FROM listings WHERE status='active' AND vertical='estate'"):
-        d = dict(r)
         try:
-            d["feat"] = json.loads(d["feat"]) if d.get("feat") else {}
+            feat = json.loads(r["feat"]) if r["feat"] else {}
         except (TypeError, json.JSONDecodeError):
-            d["feat"] = {}
-        # متن‌ها فقط برای برچسب سکونتگاه و شناسهٔ فروشنده لازم‌اند: همین‌جا حساب و از حافظه پاک می‌شوند
-        d["_settle"] = settlement(d.get("title"), d.get("description"), d.get("district"), d["feat"])
-        d["_sk0"] = seller_key(d)
-        del d["title"], d["description"], d["phone"]
+            feat = {}
+        d = _Rec()
+        for k in r.keys():
+            if k in ("title", "description", "phone", "feat"):
+                continue
+            v = r[k]
+            d[k] = sys.intern(v) if k in _INTERN and isinstance(v, str) else v
+        d["feat"] = feat
+        # متن‌ها فقط برای برچسب سکونتگاه و شناسهٔ فروشنده لازم‌اند: همین‌جا حساب می‌شوند و در رکورد نمی‌مانند
+        st = settlement(r["title"], r["description"], r["district"], feat)
+        d["_settle"] = sys.intern(st) if isinstance(st, str) else st
+        d["_sk0"] = seller_key({"phone": r["phone"], "description": r["description"], "id": r["id"]})
         rows.append(d)
     _mem_log("loaded", len(rows))
     now = time.time()
