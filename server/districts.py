@@ -70,9 +70,10 @@ def cur(x):
 
 
 def fix_districts(store) -> dict:
-    rows = store.q("SELECT id, city_key, city_name, district, title, description FROM listings WHERE vertical='estate'")
+    # بدون عنوان و متن: آن‌ها فقط برای آگهی‌های بی‌محله لازم‌اند و بسته‌بسته خوانده می‌شوند (گام ۳).
+    # پیش‌تر متن همهٔ ~۵۰۰ هزار آگهی دو بار (ردیف خام + کپی) در حافظه بود و فرایند بازمحاسبه از ۱ گیگابایت می‌گذشت.
     by_city: dict = {}
-    for r in rows:
+    for r in store.q("SELECT id, city_key, city_name, district FROM listings WHERE vertical='estate'"):
         by_city.setdefault(r["city_key"], []).append(dict(r))
     updates, stats = [], {"junk": 0, "merged": 0, "inferred": 0}
     for city, items in by_city.items():
@@ -108,22 +109,28 @@ def fix_districts(store) -> dict:
                 gaz.append((len(k), name, p))
         gaz.sort(key=lambda g: -g[0])
         if gaz:
-            for x in items:
-                d = cur(x)
-                if d:
-                    continue
-                hit = None
-                for field in ("title", "description"):
-                    text = norm(x.get(field))
-                    if not text:
+            todo = [x for x in items if not cur(x)]
+            for i in range(0, len(todo), 500):
+                chunk = todo[i:i + 500]
+                texts = {r["id"]: r for r in store.q(
+                    f"SELECT id, title, description FROM listings WHERE id IN ({','.join('?' * len(chunk))})",
+                    tuple(x["id"] for x in chunk))}
+                for x in chunk:
+                    t = texts.get(x["id"])
+                    if t is None:
                         continue
-                    found = [(-ln, m.start(), name) for ln, name, p in gaz for m in [p.search(text)] if m]
-                    if found:
-                        hit = min(found)[2]   # نام بلندتر، سپس زودتر در متن
-                        break
-                if hit:
-                    x["_new"] = hit
-                    stats["inferred"] += 1
+                    hit = None
+                    for field in ("title", "description"):
+                        text = norm(t[field])
+                        if not text:
+                            continue
+                        found = [(-ln, m.start(), name) for ln, name, p in gaz for m in [p.search(text)] if m]
+                        if found:
+                            hit = min(found)[2]   # نام بلندتر، سپس زودتر در متن
+                            break
+                    if hit:
+                        x["_new"] = hit
+                        stats["inferred"] += 1
         updates += [(x["_new"], x["id"]) for x in items if "_new" in x and x["_new"] != x["district"]]
     if updates:
         store.batch("UPDATE listings SET district=? WHERE id=?", updates)
