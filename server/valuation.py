@@ -298,7 +298,7 @@ def _seller_weights(items):
     """وزن ۱/n برای n آگهی یک فروشنده در یک محله؛ مجموع وزن هر فروشنده = ۱."""
     cnt = {}
     for l in items:
-        l["_sk"] = seller_key(l)
+        l["_sk"] = l.get("_sk0") or seller_key(l)
         k = (l["city_key"], l["_district"], l["_sk"])
         cnt[k] = cnt.get(k, 0) + 1
     for l in items:
@@ -420,6 +420,15 @@ def _presale_fair(items, deal, th):
                     "n": n_ps, "scope": scope, "slope": round(b, 4), "slope_source": src}
 
 
+def _mem_log(stage, n):
+    """گزارش اوج حافظهٔ فرایند بازمحاسبه در لاگ سرویس (برای پایش مصرف روی سرور)."""
+    try:
+        import resource
+        print(f"[valuation] {stage}: rows={n} peak_rss={resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024}MB", flush=True)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 VAL_COLS = ", ".join((
     "id", "deal", "kind", "province", "city_key", "district", "price", "pp", "area", "negotiable",
     "phone", "title", "description", "lat", "lng", "feat", "posted_at", "first_seen", "user_review", "label",
@@ -470,7 +479,12 @@ def recompute(store, thresholds: dict | None = None) -> dict:
             d["feat"] = json.loads(d["feat"]) if d.get("feat") else {}
         except (TypeError, json.JSONDecodeError):
             d["feat"] = {}
+        # متن‌ها فقط برای برچسب سکونتگاه و شناسهٔ فروشنده لازم‌اند: همین‌جا حساب و از حافظه پاک می‌شوند
+        d["_settle"] = settlement(d.get("title"), d.get("description"), d.get("district"), d["feat"])
+        d["_sk0"] = seller_key(d)
+        del d["title"], d["description"], d["phone"]
         rows.append(d)
+    _mem_log("loaded", len(rows))
     now = time.time()
     disp: dict = {}
     for l in rows:
@@ -896,7 +910,7 @@ def recompute(store, thresholds: dict | None = None) -> dict:
         updates.append((round(l["_fair_v"]) if l.get("_fair_v") else None, round(fair) if fair else None,
                         round(d, 4) if d is not None else None, score, conf,
                         json.dumps(explain, ensure_ascii=False), excluded, json.dumps(flags), label,
-                        settlement(l.get("title"), l.get("description"), l.get("district"), feat), l["id"]))
+                        l["_settle"], l["id"]))
         cnt["excluded"] += 1 if excluded else 0
         cnt["ranked"] += 1 if score is not None else 0
         cnt["labels"][label] = cnt["labels"].get(label, 0) + 1
@@ -905,6 +919,7 @@ def recompute(store, thresholds: dict | None = None) -> dict:
             store.batch(UPD_SQL, updates)
             updates = []
     store.batch(UPD_SQL, updates)
+    _mem_log("written", len(rows))
     with store.lock:
         store.db.execute("DELETE FROM market")
         store.db.executemany("INSERT INTO market VALUES(?,?,?,?,?,?,?,?)", market)

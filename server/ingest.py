@@ -291,8 +291,8 @@ class Ingestor:
         if self.stop.wait(self.FIRST_VALUE_DELAY):
             return
         while not self.stop.is_set():
-            # بیش از هر ۵ دقیقه یک بار نه (با دریافت پیوسته، هر ۲۵ تغییر یعنی تقریباً همیشه در حال محاسبه)
-            if (self.dirty >= 25 and time.time() - last > 300) or (self.dirty and time.time() - last > 600) or not last:
+            # بیش از هر ۲۰ دقیقه یک بار نه: بازمحاسبهٔ همهٔ آگهی‌ها سنگین است و با دریافت پیوسته وگرنه تقریباً همیشه در حال اجراست
+            if (self.dirty >= 25 and time.time() - last > 1200) or (self.dirty and time.time() - last > 1800) or not last:
                 self.run_valuation()
                 last = time.time()
             self.stop.wait(20)
