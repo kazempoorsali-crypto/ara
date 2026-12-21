@@ -420,7 +420,12 @@ def _presale_fair(items, deal, th):
                     "n": n_ps, "scope": scope, "slope": round(b, 4), "slope_source": src}
 
 
-FEAT_VERSION = 2   # با هر بهبود استخراج ویژگی (سن از متن، سند براتی، …) یک واحد بالا می‌رود تا آگهی‌های موجود هم بازخوانی شوند
+VAL_COLS = ", ".join((
+    "id", "deal", "kind", "province", "city_key", "district", "price", "pp", "area", "negotiable",
+    "phone", "title", "description", "lat", "lng", "feat", "posted_at", "first_seen", "user_review", "label",
+))
+
+FEAT_VERSION = 2  # با هر بهبود استخراج ویژگی (سن از متن، سند براتی، …) یک واحد بالا می‌رود تا آگهی‌های موجود هم بازخوانی شوند
 
 
 def refresh_features(store):
@@ -455,7 +460,17 @@ def recompute(store, thresholds: dict | None = None) -> dict:
         place_listings(store)
     except Exception:  # noqa: BLE001
         import traceback; traceback.print_exc()
-    rows = [store.row_to_dict(r) for r in store.q("SELECT * FROM listings WHERE status='active' AND vertical='estate'")]
+    # فقط ستون‌هایی که این محاسبه لازم دارد؛ SELECT * با explain/attributes/images پارس‌شده برای ~۵۰۰ هزار آگهی
+    # بیش از ۲ گیگابایت حافظه می‌گرفت و کل سرویس را زیر سقف cgroup قفل می‌کرد. از تصاویر فقط تعدادشان لازم است.
+    rows = []
+    for r in store.q(f"SELECT {VAL_COLS}, CASE WHEN json_valid(images) THEN json_array_length(images) ELSE 0 END AS n_images "
+                     "FROM listings WHERE status='active' AND vertical='estate'"):
+        d = dict(r)
+        try:
+            d["feat"] = json.loads(d["feat"]) if d.get("feat") else {}
+        except (TypeError, json.JSONDecodeError):
+            d["feat"] = {}
+        rows.append(d)
     now = time.time()
     disp: dict = {}
     for l in rows:
@@ -488,7 +503,7 @@ def recompute(store, thresholds: dict | None = None) -> dict:
 
     # آگهی تکراری: همان شهر، نوع، معامله، متراژ و قیمت
     seen = {}
-    for l in sorted(rows, key=lambda l: (-(len(l.get("images") or [])), l.get("first_seen") or 0)):
+    for l in sorted(rows, key=lambda l: (-(l.get("n_images") or 0), l.get("first_seen") or 0)):
         if l["_v"] is None:
             continue
         key = (l["city_key"], l["_kg"], l["deal"], l.get("area"), round((l.get("pp") or 0) / 1e6))
@@ -790,7 +805,11 @@ def recompute(store, thresholds: dict | None = None) -> dict:
         for i, l in enumerate(ls):
             l["_rank"], l["_rank_n"] = i + 1, len(ls)
 
+    # نتیجه‌ها بسته‌بسته نوشته می‌شوند (نه یک فهرست ۵۰۰ هزارتایی از JSON در حافظه)؛ شمارش‌ها جدا نگه داشته می‌شود
+    UPD_SQL = """UPDATE listings SET fair_ppm=?, fair_price=?, discount=?, score=?, confidence=?, explain=?,
+                   excluded=?, flags=?, label=?, settlement=? WHERE id=?"""
     updates = []
+    cnt = {"excluded": 0, "ranked": 0, "labels": {}}
     for l in rows:
         flags, label, d = l["_flags"], l["_label"], l["_disc"]
         excluded = 1 if flags else 0
@@ -812,7 +831,7 @@ def recompute(store, thresholds: dict | None = None) -> dict:
                 label = l["_label"] = "good"
             # فاصلهٔ خیلی نزدیک به مرز «مشکوک» باورپذیر نیست: طلایی اعلام نمی‌شود و استعلام لازم است
             l["_near_sus"] = label in ("gold", "good") and d is not None and d >= th["sus"] - 0.05
-            if label == "gold" and (l["_near_sus"] or len(l.get("images") or []) < 2 or "scam" in sig or "multi_price" in sig):
+            if label == "gold" and (l["_near_sus"] or (l.get("n_images") or 0) < 2 or "scam" in sig or "multi_price" in sig):
                 label = l["_label"] = "good"
             if label in ("gold", "good"):
                 p_rank = (l["_rank_n"] - l["_rank"] + 1) / l["_rank_n"]
@@ -841,7 +860,7 @@ def recompute(store, thresholds: dict | None = None) -> dict:
         t_score = 85
         if "cheap_flagged" in flags or "too_cheap" in flags:
             t_score -= 25
-        if not l.get("images") or len(l["images"]) == 0:
+        if not l.get("n_images"):
             t_score -= 15
         if set(sig) & {"fake_photos", "multi_price", "scam"}:
             t_score -= 20
@@ -878,16 +897,21 @@ def recompute(store, thresholds: dict | None = None) -> dict:
                         round(d, 4) if d is not None else None, score, conf,
                         json.dumps(explain, ensure_ascii=False), excluded, json.dumps(flags), label,
                         settlement(l.get("title"), l.get("description"), l.get("district"), feat), l["id"]))
-    # نوشتن در بسته‌های کوچک: قفل نوشتن پایگاه داده هر بار فقط کسری از ثانیه گرفته می‌شود و سایت منتظر نمی‌ماند
-    store.batch("""UPDATE listings SET fair_ppm=?, fair_price=?, discount=?, score=?, confidence=?, explain=?,
-                   excluded=?, flags=?, label=?, settlement=? WHERE id=?""", updates)
+        cnt["excluded"] += 1 if excluded else 0
+        cnt["ranked"] += 1 if score is not None else 0
+        cnt["labels"][label] = cnt["labels"].get(label, 0) + 1
+        if len(updates) >= 5000:
+            # نوشتن در بسته‌های کوچک: قفل نوشتن پایگاه داده هر بار فقط کسری از ثانیه گرفته می‌شود و سایت منتظر نمی‌ماند
+            store.batch(UPD_SQL, updates)
+            updates = []
+    store.batch(UPD_SQL, updates)
     with store.lock:
         store.db.execute("DELETE FROM market")
         store.db.executemany("INSERT INTO market VALUES(?,?,?,?,?,?,?,?)", market)
         store.db.commit()
-    info = {"at": int(time.time()), "listings": len(rows), "excluded": sum(1 for u in updates if u[6]),
-            "ranked": sum(1 for u in updates if u[3] is not None),
-            "labels": {k: sum(1 for u in updates if u[8] == k) for k in ("gold", "good", "fair", "high", "over", "pending", "sus", "excluded")},
+    info = {"at": int(time.time()), "listings": len(rows), "excluded": cnt["excluded"],
+            "ranked": cnt["ranked"],
+            "labels": {k: cnt["labels"].get(k, 0) for k in ("gold", "good", "fair", "high", "over", "pending", "sus", "excluded")},
             "thresholds": th, "trends": trends, "spatial": sorted(anomalies, key=lambda a: -abs(a["shift"]))[:100], "models": models_info, "accuracy": accuracy,
             # پایش اثر سایت بر قیمت‌ها: آگهی‌هایی که پس از درج قیمتشان را بالا برده‌اند
             "raised": {"all": sum(1 for l in rows if first_pp.get(l["id"]) and l.get("pp") and l["pp"] > first_pp[l["id"]] * 1.001),
