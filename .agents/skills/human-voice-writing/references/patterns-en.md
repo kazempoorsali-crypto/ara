@@ -49,7 +49,7 @@ Scientific-writing specifics: Kobak et al. identified hundreds of "excess" style
 
 **Elegant variation.** Cycling synonyms to avoid repetition (the study / the research / the investigation / the inquiry / this work) — fatal in technical writing where terms must be stable.
 
-**Connective overuse.** Moreover, Furthermore, Additionally, In addition, Notably, Importantly, Consequently, Thus, Hence, Ultimately — especially as consecutive sentence openers.
+**Connective overuse.** Moreover, Furthermore, Additionally, In addition, Notably, Importantly, Consequently, Thus, Hence, Ultimately — especially as consecutive sentence openers. Cut the decorative ones only; keep because, but, so, that is. See `fluency-en.md` rule 3.
 
 **Intensifier stacking.** "significantly", "substantially", "deeply", "truly", "incredibly", "it is crucial/essential/important to note that".
 
