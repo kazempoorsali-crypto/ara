@@ -9,6 +9,8 @@ description: "Write and rewrite academic and professional prose in Persian or En
 
 The content skill in use (q1-manuscript-master, q1-reviewer, a thesis skill) decides structure, argument, data and citations. This skill decides how every sentence reads. Load both before drafting: clarity comes from how paragraphs are planned, and a polish at the end cannot repair a text that was drafted as compressed notes.
 
+If `ai-humanizer` or `persian-writing` is also loaded, this skill governs academic prose. Do not run detector-evasion loops, and do not take their first-person allowance for Persian academic text.
+
 Language edits never change a number, a citation, a statistical result or the strength of a claim. If a sentence cannot be made natural without changing its meaning, keep the meaning and flag it.
 
 ## The standard: a reader understands it the first time
@@ -76,7 +78,8 @@ When the user supplies a sample of their own writing, take from it the register,
    `check_flow.py` marks telegraphic runs, disconnected sentences, number overload, overlong sentences, internal codes and Persian calques. `scan_patterns.py` marks AI vocabulary and templates. "No flags" from either is not proof that the text reads well; reading it decides. Not every flag is a fault: a methods list or a results sentence may need its figures.
 2. Rewrite paragraph by paragraph. For each flagged spot, fix the underlying problem (missing step, undefined term, overload, padding, false balance), not just the word. Use the smallest change that works: fix the wording; then add the missing link or definition; then reorder sentences; rebuild the paragraph only if those fail. Do not rewrite a sentence that is merely formal or technical. If the reasoning itself has a gap, report it to the author instead of writing around it. Preserve every fact, number, citation, term definition and the author's argument exactly. Do not add new claims.
 3. Keep the author's register. Academic Persian stays formal academic Persian; do not make it chatty to "sound human".
-4. Re-run the scripts on the result and report briefly what changed (counts before/after), plus any spot where a fix would require information you don't have.
+4. Run `python scripts/check_facts.py <original> <revised>` to confirm no figure or cited year was lost or added.
+5. Re-run the scripts on the result and report briefly what changed (counts before/after), plus any spot where a fix would require information you don't have.
 
 ## Watermarks and artifacts
 
@@ -104,7 +107,7 @@ One pass, in this order:
 2. **First mentions.** Search for each term, abbreviation and symbol. Its first use must carry its meaning.
 3. **Scripts.** Run `check_flow.py` and `scan_patterns.py` (and `fa_lint.py` for Persian) and reread each flagged paragraph. Flags are places to look, not orders to rewrite.
 4. **Language.** Persian: person and tense, distance between subject and verb, chains of ezafe, sentences that follow English order. English: noun stacks, unclear pronouns, tense.
-5. **Meaning.** Numbers, citations, terms and strength of claim match the source. No unsupported claim, no chatbot residue.
+5. **Meaning.** After a rewrite, run `check_facts.py`. Numbers, citations, terms and strength of claim match the source. No unsupported claim, no chatbot residue.
 
 Report open gaps in the reasoning to the user separately; do not smooth them over.
 

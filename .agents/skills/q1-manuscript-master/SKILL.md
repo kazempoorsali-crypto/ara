@@ -201,7 +201,7 @@ When requested or required by the journal, also produce:
 - To meet a word ceiling, drop secondary results or move them to a supplement. Do not compress the explanation of the main ones.
 - English manuscripts: "we" is acceptable where the journal uses it.
 - Persian manuscripts are not English manuscripts in translation. Plan and write them in Persian, impersonal (no «ما» or first-person verbs unless the journal or user asks), with simple past for what was done and found, and present for definitions, general truths, table call-outs and interpretation. The title and gap patterns in this file are English models; a descriptive Persian title («تأثیر … بر … با نقش میانجی …») is normal in Iranian journals.
-- Persian manuscripts: formal flowing Persian, RTL Word output with the user's font conventions; in-text author names in Persian, year in the calendar and digits of the source language (براون و کلارک، 2006؛ رضایی، ۱۴۰۱) unless the journal says otherwise; first-mention English names and technical terms as real Word footnotes; "et al." written as «و همکاران» in text. Use the docx skill for building Word files.
+- Persian manuscripts: formal flowing Persian, RTL Word output with the user's font conventions; in-text author names in Persian, year in the calendar and digits of the source language (براون و کلارک، 2006؛ رضایی، ۱۴۰۱) unless the journal says otherwise; first-mention English names and technical terms as real Word footnotes; "et al." written as «و همکاران» in text. Use the docx skill for building Word files. In Word, put a Latin-digit year in its own run without the RTL mark, otherwise B Nazanin shows it with Persian digits; keep footnote ids in order of appearance.
 
 ## Gotchas
 

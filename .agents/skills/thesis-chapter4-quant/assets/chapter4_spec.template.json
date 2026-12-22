@@ -1,0 +1,26 @@
+{
+  "font": "B Nazanin",
+  "size": 13,
+  "chapter_no": 4,
+  "title": "فصل چهارم: تجزیه و تحلیل داده‌ها",
+  "filename": "فصل چهارم.docx",
+  "blocks": [
+    {"type": "heading", "level": 2, "text": "۴-۱. مقدمه"},
+    {"type": "para", "text": "<متن مقدمه فصل: چه چیزی و به چه ترتیبی در ادامه ارائه می‌شود>"},
+
+    {"type": "heading", "level": 2, "text": "۴-۲. توصیف نمونه پژوهش"},
+    {"type": "para", "text": "<پاراگراف پیش از جدول: چه چیزی در جدول آمده و به کدام ستون نگاه شود>"},
+    {"type": "table", "caption": "<عنوان بدون شماره؛ شماره خودکار اضافه می‌شود>",
+     "header": ["<سرستون ۱>", "<سرستون ۲>"], "rows": [["<مقدار>", null]]},
+    {"type": "para", "text": "<پاراگراف پس از جدول: خواندن عدد، مقایسه با آستانه، حکم>"},
+
+    {"type": "heading", "level": 2, "text": "۴-۳. بررسی پیش‌فرض‌ها"},
+    {"type": "figure", "path": "outputs/figures/شکل 4-1.png", "caption": "<عنوان شکل>",
+     "width_cm": 12},
+
+    {"type": "heading", "level": 2, "text": "۴-۴. آزمون فرضیه‌ها"},
+    {"type": "equation", "text": "Y = b0 + b1X1 + e"},
+    {"type": "output", "software": "spss", "text": "<بلوک خروجی نرم‌افزار>"},
+    {"type": "pagebreak"}
+  ]
+}

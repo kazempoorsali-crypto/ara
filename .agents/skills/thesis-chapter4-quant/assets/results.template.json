@@ -1,0 +1,20 @@
+[
+  {"kind": "note", "text": "<توضیح فارسی پیش از بلوک خروجی>"},
+  {"kind": "spss_table", "caption": "<Table caption as SPSS prints it>",
+   "header": ["", "N", "Mean", "Std. Deviation"],
+   "rows": [["<group>", null, null, null]],
+   "footnotes": ["a. <SPSS footnote>"]},
+  {"kind": "stata_regress", "depvar": "<y>", "nobs": null,
+   "fstat": null, "fdf": [null, null], "prob_f": null,
+   "r2": null, "r2_adj": null, "root_mse": null,
+   "ss_model": null, "ss_resid": null, "ss_total": null,
+   "coefs": [{"name": "<x>", "b": null, "se": null, "t": null, "p": null,
+              "ci": [null, null]},
+             {"name": "_cons", "b": null, "se": null, "t": null, "p": null,
+              "ci": [null, null]}]},
+  {"kind": "r_lm", "formula": "<y ~ x>", "resid_quantiles": [null, null, null, null, null],
+   "coefs": [{"name": "(Intercept)", "b": null, "se": null, "t": null, "p": null}],
+   "rse": null, "rse_df": null, "r2": null, "r2_adj": null,
+   "fstat": null, "fdf": [null, null], "prob_f": null},
+  {"kind": "raw", "title": "<Test name>", "text": "<fixed-width output block>"}
+]

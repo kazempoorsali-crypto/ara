@@ -12,4 +12,5 @@ Whenever the user asks to install a skill or plugin, install it persistently at 
 Whenever the user asks to write, rewrite, revise or review a thesis, dissertation, chapter, article, abstract, research report or response to reviewers (Persian or English), use these skills together, without being asked:
 
 - `q1-manuscript-master` for articles, thesis-to-article work and reviewer responses (structure, rigor, data and citation integrity), or `q1-reviewer` when the request is a review or referee report.
+- `thesis-chapter4-quant` for a quantitative Chapter 4 or hypothesis testing on a data file.
 - `human-voice-writing` from the first draft to the final check, on every piece of prose delivered. The text must be formal and professional but fluent: an academic who has not seen the analysis understands every paragraph on first reading. Follow its order of work, write Persian and English versions separately from one argument map instead of translating, keep Persian text impersonal (no «ما») with simple past for what was done and found, and run `check_flow.py` before delivery. It never changes numbers, citations, results or the strength of a claim.
