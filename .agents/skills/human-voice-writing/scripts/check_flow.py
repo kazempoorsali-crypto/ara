@@ -11,9 +11,11 @@ Checks, per paragraph (headings, captions, notes, tables, references skipped):
   disconnected  3+ sentences in a row with no link to the one before
   numbers       too many figures in one sentence or paragraph
   overlong      sentence too long to parse in one reading
-  codes         internal labels (S0, C5, H1a...) used as words in prose
+  codes         internal labels (S0, C5, M2...; not H1, R2, Q2, P3) used as words in prose
   citations     paragraph built as a list of sources
   calque        (Persian) phrasing carried over from English
+  person        (Persian) first person outside quotations; academic default is impersonal
+  tense         (Persian) present-tense procedure or result in method/results sections
   long-par      paragraph too long to hold one idea
 
 Findings are places to reread, not proof of a fault. Exit code is always 0.
@@ -33,23 +35,27 @@ ABS_HEAD = re.compile(r"^\W*(چکیده|abstract)\W*$", re.I)
 LINK_EN = r"(this|these|that|those|such|it|its|they|their|he|she|here|there|both|neither|either|each|one|another|the (?:same|former|latter|other|second|first|third|result|reason|difference)|but|and|so|yet|or|however|because|since|although|though|while|whereas|when|if|as|for example|for instance|therefore|thus|hence|then|instead|in contrast|by contrast|even|still|also|only|first|second|third|finally|next|after|before|to (?:do|see|test|check|answer)|in (?:other words|short|practice|that|this|these|those|both))\b"
 LINK_FA = r"(این|آن|همین|همان|چنین|چنان|اما|ولی|پس|زیرا|چون|چراکه|بنابراین|در نتیجه|از این|از همین|به این|به همین|به بیان|به عبارت|یعنی|برای مثال|برای نمونه|مثلا|با این|با آن|با همه|بااین|در مقابل|در عوض|در این|در آن|در چنین|در هر دو|در حالی|هرچند|اگرچه|گرچه|البته|نخست|اول|دوم|سوم|چهارم|سپس|پس از|پیش از|وقتی|اگر|هر دو|هر یک|هیچ|دلیل|علت|نتیجه|به‌ویژه|حتی|نیز|و |برعکس|سرانجام|در پایان|همچنین|از سوی|به کمک)"
 CALQUE_FA = [
-    (r"به (?:سویی|جهتی) اشاره می‌کن", "points in a direction → بگویید چه نتیجه‌ای می‌دهد"),
-    (r"(?:احتیاط|خویشتن‌داری) را (?:لازم|الزامی|ایجاب) می", "calls for caution → «باید این نتیجه را با احتیاط خواند، چون…»"),
-    (r"موضعی? نمی‌گیریم", "we take no position → «دربارهٔ … داوری نمی‌کنیم»"),
-    (r"(?:مخرج|انتخاب|موضوع|زمان‌بندی) اهمیت دارد\.", "X matters. → بگویید چرا و چقدر"),
-    (r"این (?:تفاوت|تقابل|مقایسه) گویاست", "the contrast is informative → خود دلیل را بنویسید"),
-    (r"در هر دو (?:برقرار|صادق)|هر دو برقرارند", "both hold → رابطهٔ دو گزاره را توضیح دهید"),
-    (r"تصویر (?:معکوس|سازگاری|مشابهی|این)", "mirror image / picture → رابطه را مستقیم بگویید"),
-    (r"بازتاب (?:داد|می‌ده)", "reflect → «نشان دادن»، «برابر بودن»، یا فعل دقیق"),
-    (r"از عهد[هۀ]‌?ی? ?(?:آن )?برنمی‌آی", "cannot do → فعل ساده"),
-    (r"به (?:سوی|سمت) .{1,20} (?:می‌انجامد|حرکت می‌کند)", "moves towards → فعل دقیق"),
-    (r"نقش (?:\S+ ){1,3}را دار", "serve as → فعل ساده"),
-    (r"(?:مشروط|مقید) می‌کند\.", "qualifies → بگویید در چه شرطی"),
-    (r"واگذار می‌شود", "is left for → «بررسی آن به پژوهش دیگری نیاز دارد»"),
+    (r"به (?:سوی |سمت |جهتی |سویی )?[^.،؛]{0,20}اشاره می‌کن", "points to → «نشان می‌دهد» یا خود نتیجه"),
+    (r"به (?:بررسی|مطالعه|مطالعهٔ|تحلیل|ارزیابی|تبیین) [^.؛]{3,120}(?:می‌پردازد|پرداخت|پرداخته است)", "investigates → «… را بررسی کرد»"),
+    (r"(?:^|[.؛] )(?:\S+ ){1,3}(?:اهمیت دارد|مهم است|گویاست)\.", "X matters. → بگویید چرا و چقدر"),
+    (r"موضعی? نمی‌گیر", "takes no position → «دربارهٔ … داوری نمی‌شود»"),
+    (r"قادر به [^.؛]{2,60}(?:است|می‌باشد|نیست|بود)", "is able to → «می‌تواند»"),
+    (r"در تلاش (?:است|هستیم|بود)", "is trying to → «هدف … است»"),
+    (r"دارای [^.؛]{2,40}می‌باش", "has → «دارد»"),
+    (r"در پایان روز|نگاهی بینداز|تصویر معکوس|نقش بازی می‌کن|روی میز (?:است|قرار)", "اصطلاح ترجمه‌شده → مستقیم بگویید"),
+    (r"(?:یافته‌ها|نتایج|داده‌ها) (?:پیشنهاد|استدلال) می‌(?:ده|کن)", "findings suggest → «یافته‌ها نشان داد»"),
+    (r"حمایت(?:ی)? (?:را )?(?:برای|از) (?:فرضیه|این فرضیه)", "support for the hypothesis → «فرضیه تأیید شد»"),
 ]
+Z = "[\u200c ]?"
+_ST = r"(?:کرد|داد|گرفت|برد|بست|ساخت|یافت|پرداخت|دید|گفت|نوشت|آورد|گذاشت|سنجید|خواست|توانست|داشت|آزمود|رسید|شد|بود|نامید|دانست|نهاد)"
+FIRST_FA = re.compile(rf"(?<![{FA}])(?:ما|اینجانب|بنده|(?:ن?می){Z}(?!مستقیم)[{FA}]{{2,}}(?:یم)|{_ST}یم|{_ST}ه{Z}ایم|به نظر من)(?![{FA}])")
+QUOTE_FA = re.compile(r"«[^»]*»")
+SEC_PAST = re.compile(r"روش|یافته|نتایج|طرح پژوهش|جامعه|نمونه")
+SEC_OTHER = re.compile(r"مقدمه|پیشینه|مبانی|چارچوب|بحث|نتیجه|پیشنهاد|محدودیت|بیان مسئله")
+PRES_FA = re.compile(rf"(?:استفاده|گردآوری|جمع{Z}آوری|انتخاب|توزیع|اجرا|تحلیل|سنجیده|آزمون|برآورد|تأیید|رد) می{Z}(?:شود|شوند|گردد|کنیم)(?![{FA}])")
 STOP = set("the a an of in on to for and or is are was were be by with from at as that this it its we our their not than which who more less most between over under after before because can may".split()) | set("از به در با را که و این آن است بود شد می برای تا بر یا هم نیز هر یک دو سه شده کرد کند دارد دارند ندارد باشد شود شوند بیشتر کمتر نه ما اگر چه یعنی میان پس پیش".split())
-LIM = {"fa": dict(short=9, long=40, sent_num=4, par_num=10, abs_num=10, cites=7, par=190),
-       "en": dict(short=9, long=38, sent_num=4, par_num=10, abs_num=10, cites=7, par=200)}
+LIM = {"fa": dict(short=9, long=40, sent_num=4, par_num=10, abs_num=10, cites=7, par=220),
+       "en": dict(short=9, long=38, sent_num=4, par_num=10, abs_num=10, cites=7, par=220)}
 
 
 def docx_paras(path):
@@ -76,12 +82,17 @@ def text_paras(path):
 
 
 def load(path):
-    """Prose paragraphs as (index, is_abstract, text), stopping at the reference list."""
+    """Prose paragraphs as (index, is_abstract, section, text), stopping at the reference list."""
     src = docx_paras(path) if path.lower().endswith(".docx") else text_paras(path)
-    in_abs = False
+    in_abs, sec = False, ""
     for i, (style, text) in enumerate(src):
         if REF_HEAD.match(text):
             break
+        if len(text.split()) < 12 and not re.search(r"[.؟?!:؛]$", text):
+            if SEC_PAST.search(text) and not SEC_OTHER.search(text):
+                sec = "past"
+            elif SEC_OTHER.search(text):
+                sec = ""
         if ABS_HEAD.match(text):
             in_abs = True
             continue
@@ -90,7 +101,7 @@ def load(path):
             continue
         if SKIP_TEXT.match(text) or len(text.split()) < 12:
             continue
-        yield i, in_abs, text
+        yield i, in_abs, sec, text
 
 
 def split_sentences(t):
@@ -151,7 +162,7 @@ def check(path, lang="auto"):
     def add(kind, i, snip, why):
         out.append(dict(kind=kind, paragraph=i, text=snip[:170], why=why))
 
-    for i, is_abs, t in paras:
+    for i, is_abs, sec, t in paras:
         ss = split_sentences(t)
         lens = [len(strip_cites(s).split()) for s in ss]
         nsent += len(ss); nwords += sum(lens)
@@ -170,17 +181,25 @@ def check(path, lang="auto"):
         k, cap = count_numbers(t), L["abs_num" if is_abs else "par_num"]
         if k > cap:
             add("numbers", i, t, f"{k} figures in one {'abstract' if is_abs else 'paragraph'} (guide: {cap})")
-        codes = re.findall(r"\b[A-Z]{1,2}\d{1,2}[a-z]?\b", strip_cites(t))
+        codes = [c for c in re.findall(r"\b[A-Z]{1,2}\d{1,2}[a-z]?\b", strip_cites(t))
+                 if not re.match(r"(?:H\d+[a-z]?|[RQFfI]2|F1|Q[1-4]|P\d+|G(?:7|20))$", c)]
         if codes:
             add("codes", i, t, "labels in prose: " + ", ".join(sorted(set(codes))) + "; use a descriptive name")
         nc = sum(len(re.split("[;؛]", m)) for m in CITE.findall(t) if is_cite(m))
         if nc > L["cites"]:
-            add("citations", i, t, f"{nc} sources; check that an argument, not the list, drives the paragraph")
+            add("citations", i, t, f"{nc} sources; fine if they share one finding; if each is summarised in turn, rebuild around the question")
         if lang == "fa":
             for pat, why in CALQUE_FA:
                 m = re.search(pat, t)
                 if m:
                     add("calque", i, t[max(0, m.start() - 50):m.end() + 30], why)
+            q = QUOTE_FA.sub(" ", t)
+            fp = sorted({m.group(0) for m in FIRST_FA.finditer(q)})
+            if fp:
+                add("person", i, q, "first person: " + "، ".join(fp[:6]) + "; use impersonal wording unless the journal or user wants it")
+            if sec == "past":
+                for m in PRES_FA.finditer(q):
+                    add("tense", i, q[max(0, m.start() - 80):m.end() + 5], "present tense for something done or found; use simple past (keep present for definitions and formulas)")
         if sum(lens) > L["par"]:
             add("long-par", i, t, f"{sum(lens)} words; probably more than one idea")
     return dict(lang=lang, paragraphs=len(paras), sentences=nsent, words=nwords,

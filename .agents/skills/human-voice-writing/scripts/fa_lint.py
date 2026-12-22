@@ -162,7 +162,8 @@ def fix_aggressive(text):
 def _skip_token(tok):
     """Tokens whose digits must stay Latin: URLs, emails, paths, versions, code."""
     return bool(re.search(r'https?://|www\.|@|[/\\]|\.[a-z]{2,}|`', tok)
-                or re.fullmatch(r'\+?\d+(\.\d+)+[.,;،]?', tok))   # versions like 6.5
+                or re.fullmatch(r'\+?\d+(\.\d+)+[.,;،]?', tok)
+                or re.fullmatch(r'\(?(?:1[5-9]|20)\d\d[a-z]?[);؛][.,;،؛:)]*', tok))   # versions like 6.5
 
 def fix_digits(text):
     """ASCII digits → Persian on Persian lines, skipping protected tokens."""

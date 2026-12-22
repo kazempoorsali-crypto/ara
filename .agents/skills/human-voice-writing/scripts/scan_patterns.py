@@ -23,7 +23,7 @@ from clean_watermarks import ARTIFACT_PATTERNS, BOILERPLATE, clean_chars  # noqa
 EN_WORDS = r"""delve|delves|delved|delving|intricate|intricacies|tapestry|pivotal|crucial|vital|
 underscore|underscores|underscored|underscoring|showcase|showcases|showcasing|landscape|realm|
 foster|fosters|fostering|garner|garnered|garnering|testament|enhance|enhances|enhancing|bolster|
-leverage|leveraging|harness|harnessing|embark|unlock|unlocking|unveil|elevate|streamline|robust|
+leverage|leveraging|harness|harnessing|embark|unlock|unlocking|unveil|elevate|streamline|
 seamless|seamlessly|multifaceted|nuanced|meticulous|meticulously|commendable|noteworthy|invaluable|
 paramount|profound|enduring|vibrant|ever-evolving|game-changer|encompassing|plethora|myriad|
 interplay|holistic|transformative|groundbreaking|cutting-edge|navigate|navigating"""
@@ -51,7 +51,7 @@ EN_PHRASES = {
                      r"(revised|rewritten|updated)|feel free to)\b",
 }
 EN_CONNECTIVE = re.compile(r"^(Moreover|Furthermore|Additionally|In addition|Notably|Importantly|"
-                           r"Consequently|Thus|Hence|Ultimately|Overall)\b")
+                           r"Ultimately|Overall)\b")
 EN_TRIPLET = re.compile(r"\b\w+(?:\s\w+)?, \w+(?:\s\w+)?,? and \w+(?:\s\w+)?\b")
 
 # ------------------------------------------------------------------ Persian
@@ -76,7 +76,7 @@ FA_PHRASES = {
     "doublet": r"(بررسی و تحلیل|توسعه و گسترش|اهمیت و ضرورت|بهبود و ارتقا|تقویت و توسعه|شناسایی و تبیین|جامع و یکپارچه)",
     "chatbot voice": r"(حتماً!|سؤال (بسیار )?خوبی|امیدوارم (این )?(پاسخ )?مفید|اگر مایل باشید|در ادامه .{0,30}ارائه می[‌ ]?شود)",
 }
-FA_CONNECTIVE = re.compile(r"^(همچنین|علاوه بر این|افزون بر این|از سوی دیگر|در این راستا|بنابراین|در واقع|به علاوه)")
+FA_CONNECTIVE = re.compile(r"^(همچنین|علاوه بر این|افزون بر این|از سوی دیگر|در این راستا|در واقع|به علاوه)")
 TRACK_URL = re.compile(r"utm_[a-z]+=(chatgpt|openai|perplexity|copilot|gemini|claude)[\w.]*", re.I)
 FA_TRIPLET = re.compile(r"[؀-ۿ‌]+،\s*[؀-ۿ‌]+\s+و\s+[؀-ۿ‌]+")
 

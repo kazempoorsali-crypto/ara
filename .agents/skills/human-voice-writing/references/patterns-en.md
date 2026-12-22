@@ -24,7 +24,7 @@ Fix: neutral description with verifiable attributes.
 Fix: delete the clause, or turn it into a real claim with evidence in its own sentence.
 
 **Section-ending summaries and "Despite challenges…" codas.** Every section closes with a recap or a forward-looking sentence ("Despite these challenges, X continues to thrive", "In summary…", "Overall…", "Ultimately…").
-Fix: end on the last substantive point.
+Fix: cut the recap. Keep a closing sentence that draws an inference, limits the result or leads on.
 
 **False balance / hedged non-positions.** "On the one hand… on the other hand…", "While some argue… others believe…", "It is important to note that both…" when evidence clearly points one way. "Organizations can benefit from…" instead of a claim.
 Fix: state the conclusion the evidence supports and its limits.
@@ -41,15 +41,15 @@ Fix: prioritize; give one concrete example where the argument turns.
 ## 2. Vocabulary
 
 High-risk words (overrepresented in LLM text; Wikipedia guide and corpus studies):
-delve, delve into, intricate, intricacies, tapestry, pivotal, crucial, vital, underscore, highlight (verb), showcase, landscape (abstract), realm, foster, garner, testament, enhance, bolster, leverage, harness, navigate (abstract), embark, unlock, unveil, elevate, streamline, robust, seamless, multifaceted, nuanced, comprehensive, meticulous, meticulously, commendable, notable, noteworthy, invaluable, paramount, profound, enduring, vibrant, dynamic, ever-evolving, game-changer, encompassing, valuable insight(s), key turning point, in the realm of, a myriad of, plethora, align with, resonate with, shed light on, pave the way, at its core, interplay.
+delve, delve into, intricate, intricacies, tapestry, pivotal, crucial, vital, underscore, highlight (verb), showcase, landscape (abstract), realm, foster, garner, testament, enhance, bolster, leverage, harness, navigate (abstract), embark, unlock, unveil, elevate, streamline, seamless, multifaceted, nuanced, comprehensive, meticulous, meticulously, commendable, notable, noteworthy, invaluable, paramount, profound, enduring, vibrant, dynamic, ever-evolving, game-changer, encompassing, valuable insight(s), key turning point, in the realm of, a myriad of, plethora, align with, resonate with, shed light on, pave the way, at its core, interplay.
 
-Scientific-writing specifics: Kobak et al. identified hundreds of "excess" style words whose frequency jumped in 2024 PubMed abstracts (e.g., delves, showcasing, underscores, potential, findings, crucial); Liang et al. found "commendable", "meticulous", "intricate" rose roughly 10–35× in ICLR 2024 reviews. In abstracts and reviewer responses, treat these as near-banned unless the plain alternative is genuinely worse.
+Scientific-writing specifics: Kobak et al. identified hundreds of "excess" style words whose frequency jumped in 2024 PubMed abstracts (e.g., delves, showcasing, underscores, potential, findings, crucial); Liang et al. found "commendable", "meticulous", "intricate" rose roughly 10–35× in ICLR 2024 reviews. Two tiers follow from this. **Avoid**: words that add only hype (delve, tapestry, pivotal, realm, testament, showcase, meticulous, multifaceted, landscape as metaphor). **Allow when literal**: ordinary analytical words (findings, potential, robust, significant in the statistical sense, align with, highlight). Never swap a precise word for a vaguer one to escape the list.
 
 **Copula avoidance.** "serves as", "stands as", "functions as", "acts as", "boasts", "features" instead of "is/has".
 
 **Elegant variation.** Cycling synonyms to avoid repetition (the study / the research / the investigation / the inquiry / this work) — fatal in technical writing where terms must be stable.
 
-**Connective overuse.** Moreover, Furthermore, Additionally, In addition, Notably, Importantly, Consequently, Thus, Hence, Ultimately — especially as consecutive sentence openers. Cut the decorative ones only; keep because, but, so, that is. See `fluency-en.md` rule 3.
+**Connective overuse.** Moreover, Furthermore, Additionally, In addition, Notably, Importantly, Ultimately, especially as consecutive sentence openers. Cut these additive openers only. Logical connectives (because, but, so, therefore, thus, however, that is) stay wherever the relation holds. See `fluency-en.md` rule 3.
 
 **Intensifier stacking.** "significantly", "substantially", "deeply", "truly", "incredibly", "it is crucial/essential/important to note that".
 
@@ -61,7 +61,7 @@ Scientific-writing specifics: Kobak et al. identified hundreds of "excess" style
 
 **Em-dash overuse.** Dashes for asides and dramatic emphasis where a comma, colon, or parentheses would do. Fix: keep at most an occasional dash; prefer commas.
 
-**Uniform rhythm.** Sentences of similar length and structure, frictionless transitions, mathematically even paragraphs. Fix: vary length, allow a short sentence, let structure follow argument.
+**Uniform rhythm.** Sentences of similar length and structure, frictionless transitions, mathematically even paragraphs. Fix: let sentence length follow the argument; do not vary it for its own sake.
 
 **"From X to Y" false ranges.** "from ancient traditions to modern innovations" for items that do not form a spectrum.
 

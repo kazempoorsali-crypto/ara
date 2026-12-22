@@ -28,7 +28,7 @@ Resolve these before producing any file. If any item is unknown and cannot be re
 
 ## Integrity Rules (non-negotiable)
 
-- Never invent numbers, coefficients, sample sizes, p-values, quotes, tables, or references. If a value is missing from the source, ask the user before building the file. Fabrication is allowed only when the user explicitly grants it for this task.
+- Never invent numbers, coefficients, sample sizes, p-values, quotes, tables, or references. If a value is missing from the source, ask the user before building the file. The only exception is when the user explicitly permits invented figures for this task: then label them as illustrative or simulated in the file and list them for the user. The permission never covers references, quotes or DOIs.
 - Every citation must be real and verifiable (authors, year, title, journal, DOI). Verify with literature tools or web search when uncertain. Unverifiable sources are dropped, not guessed.
 - If an analysis does not support a hypothesis or a claim in the draft, say so plainly, even when it contradicts what the author wants.
 - Word ceilings (article, abstract, highlights) are counted programmatically (e.g., a script that counts words in the actual text), never estimated. Report the exact count.
@@ -196,14 +196,12 @@ When requested or required by the journal, also produce:
 
 ## 14. Language and Voice
 
-- Load the human-voice-writing skill before drafting and follow its order of work (claim list, term sheet, paragraph plan, draft, cold read). A reader who has not seen the analysis must understand each paragraph on first reading.
-- Write in a natural, precise scholarly voice; prefer concrete verbs. State the point of a paragraph first, define a term before using it, give the meaning of a result before its number, and leave secondary estimates to tables.
-- When Persian and English versions are both needed, write each from the same claim list. Do not translate one into the other.
+- Load the human-voice-writing skill before drafting and follow it for all prose, in English and Persian: its order of work, fluency rules, cliche lists and final check are not repeated here.
+- If that skill is not available, keep to this minimum: plan the argument before writing; define a term before using it; give the meaning of a result before its number; state how sentences relate; no hype words; no bullet points in academic prose.
 - To meet a word ceiling, drop secondary results or move them to a supplement. Do not compress the explanation of the main ones.
-- Avoid machine-sounding vocabulary and clichés: delve, intricate, pivotal, tapestry, underscore, showcase, realm, landscape (figurative), multifaceted, in today's fast-paced world, it is worth noting, plays a crucial role.
-- No bullet points in academic prose sections.
-- After drafting, run the human-voice-writing checks (`check_flow.py`, `scan_patterns.py`), revise flagged paragraphs, and strip invisible/zero-width characters and hidden formatting artifacts.
-- Persian manuscripts: formal flowing Persian, RTL Word output with the user's font conventions; in-text author names in Persian with Gregorian year; first-mention English names and technical terms as real Word footnotes; "et al." written as «و همکاران» in text. Use the docx skill for building Word files.
+- English manuscripts: "we" is acceptable where the journal uses it.
+- Persian manuscripts are not English manuscripts in translation. Plan and write them in Persian, impersonal (no «ما» or first-person verbs unless the journal or user asks), with simple past for what was done and found, and present for definitions, general truths, table call-outs and interpretation. The title and gap patterns in this file are English models; a descriptive Persian title («تأثیر … بر … با نقش میانجی …») is normal in Iranian journals.
+- Persian manuscripts: formal flowing Persian, RTL Word output with the user's font conventions; in-text author names in Persian, year in the calendar and digits of the source language (براون و کلارک، 2006؛ رضایی، ۱۴۰۱) unless the journal says otherwise; first-mention English names and technical terms as real Word footnotes; "et al." written as «و همکاران» in text. Use the docx skill for building Word files.
 
 ## Gotchas
 
