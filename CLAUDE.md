@@ -6,3 +6,10 @@ Whenever the user asks to install a skill or plugin, install it persistently at 
 - Plugins: `claude plugin install <plugin>@<marketplace> --scope project`. Make sure the marketplace is declared under `extraKnownMarketplaces` in `.claude/settings.json` so fresh sessions can resolve it. Commit `.claude/settings.json`.
 - After every skill install or update, run `scripts/unlock-skills.sh`. It strips `disable-model-invocation` / `user-invocable` and "only when explicitly invoked" wording, so Claude uses every skill on its own whenever relevant, without the user invoking it.
 - For use in claude.ai chat and Cowork, also package each skill folder as `<name>.zip` (folder at zip root, `SKILL.md` inside) and commit it to the separate orphan branch `skill-zips` (zips at its root), never to the default branch: the site's server pulls the default branch on every update. The user uploads these under Settings → Capabilities → Skills.
+
+# Academic writing
+
+Whenever the user asks to write, rewrite, revise or review a thesis, dissertation, chapter, article, abstract, research report or response to reviewers (Persian or English), use these skills together, without being asked:
+
+- `q1-manuscript-master` for articles, thesis-to-article work and reviewer responses (structure, rigor, data and citation integrity), or `q1-reviewer` when the request is a review or referee report.
+- `human-voice-writing` as the final language pass on every piece of prose delivered, so it does not read as machine-written. It changes wording only, never numbers, citations, results or the strength of a claim.
