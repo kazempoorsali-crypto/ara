@@ -35,7 +35,7 @@ When the project exists, read:
 - Presence of the stage files listed in the routing table (do not read every draft in full)
 
 `patent.yaml` field `jurisdiction` is `CN`, `US`, or `PCT`. Anything else
-is a stop: ask the user to pick one. `CN` drafts are Chinese. `US` and
+is a stop: ask the user to pick one. For an Iranian filing, use `PCT` with `target: IR` and follow the `iran-patent` skill, which overrides the PCT rules where Iranian rules differ. `CN` drafts are Chinese. `US` and
 `PCT` drafts are English.
 
 ## Procedure (numbered steps)
