@@ -62,7 +62,7 @@
     FM.lenis = lenis;
     lenis.on("scroll", ScrollTrigger.update);
     gsap.ticker.add(function (time) { lenis.raf(time * 1000); });
-    gsap.ticker.lagSmoothing(0);
+    gsap.ticker.lagSmoothing(120, 16);   // پس از یک مکث کوتاه، حرکت از همان‌جا ادامه می‌یابد و جلو نمی‌پرد
   }
   FM.stopScroll = function () { FM.lenis && FM.lenis.stop(); document.documentElement.classList.add("is-locked"); };
   FM.startScroll = function () { FM.lenis && FM.lenis.start(); document.documentElement.classList.remove("is-locked"); };
@@ -120,13 +120,13 @@
     var lastY = 0;
     window.addEventListener("scroll", function () {
       var y = window.scrollY;
+      var h = document.documentElement.scrollHeight - innerHeight;   // خواندن اندازه پیش از هر تغییر، تا مرورگر دوباره چیدمان نکند
       nav.classList.toggle("is-scrolled", y > 40);
       nav.classList.toggle("is-hidden", y > 460 && y > lastY && !document.body.classList.contains("menu-open"));
       lastY = y;
       var bar = document.getElementById("scrollBar");
       if (bar) {
-        var h = document.documentElement.scrollHeight - innerHeight;
-        bar.style.width = (h > 0 ? (y / h) * 100 : 0) + "%";
+        bar.style.transform = "scaleX(" + (h > 0 ? y / h : 0) + ")";
       }
     }, { passive: true });
 
@@ -316,7 +316,6 @@
     var sun = document.querySelector("[data-hero-sun]");
     var far = document.querySelector("[data-sky-far]");
     var near = document.querySelector("[data-sky-near]");
-    var clouds = document.querySelectorAll("[data-cloud]");
     var eyebrow = document.querySelector("[data-hero-eyebrow]");
     var sub = document.querySelector("[data-hero-sub]");
     var lead = document.querySelector("[data-hero-lead]");
@@ -397,34 +396,21 @@
 
     if (LITE) return;
 
-    /* Idle loop: شناوری دائمی لایه‌ها + درفت جانبی خورشید/ماه */
-    gsap.to(sun, { yPercent: -3, duration: 5.5, yoyo: true, repeat: -1, ease: "sine.inOut" });
-    gsap.to(sun, { x: -30, duration: 11, yoyo: true, repeat: -1, ease: "sine.inOut" });
-    gsap.to(far, { yPercent: -1.2, duration: 7, yoyo: true, repeat: -1, ease: "sine.inOut" });
-    gsap.to(near, { yPercent: -0.8, duration: 6, yoyo: true, repeat: -1, ease: "sine.inOut", delay: 0.6 });
-    clouds.forEach(function (c, i) {
-      gsap.fromTo(c, { x: i ? "6vw" : "-4vw" }, {
-        x: i ? "-14vw" : "14vw", duration: 46 + i * 22,
-        repeat: -1, yoyo: true, ease: "sine.inOut",
-      });
-    });
-
-    /* Mouse-follow با عمق متفاوت — quickTo برای کارایی */
-    var mx = { v: 0 }, my = { v: 0 };
-    var fx = [
-      [sun, 34, 20], [far, 18, 8], [near, 30, 14],
-    ].map(function (pair) {
-      return [gsap.quickTo(pair[0], "xPercent", { duration: 1, ease: "power3" }),
-              gsap.quickTo(pair[0], "yPercent", { duration: 1, ease: "power3" }), pair[1], pair[2]];
+    /* هر حرکت جای خودش را دارد تا با هم درگیر نشوند (پرش ساختمان‌ها از همین بود):
+       ورود = yPercent لایه، اسکرول = y لایه، ماوس = x لایه، شناوری دائمی = انیمیشن CSS روی .hero__float (روی کارت گرافیک؛ با شلوغی صفحه نمی‌ایستد) */
+    twinkleLayers(near);
+    var fx = [[far, 2.7], [near, 4.5]].map(function (f) {
+      return [gsap.quickTo(f[0], "x", { duration: 1, ease: "power3" }), f[1]];
     });
     stage.addEventListener("pointermove", function (e) {
-      mx.v = (e.clientX / innerWidth - 0.5) * 2;
-      my.v = (e.clientY / innerHeight - 0.5) * 2;
-      fx.forEach(function (f) {
-        f[0](mx.v * f[2] / 100);
-        f[1](my.v * f[3] / 100);
-      });
+      if (e.pointerType === "touch") return;
+      var mx = (e.clientX / innerWidth - 0.5) * 2;
+      fx.forEach(function (f) { f[0](mx * f[1]); });
     });
+    /* بیرون از دید: همهٔ انیمیشن‌های دائمی بخش اول می‌ایستند تا اسکرول بقیهٔ صفحه سبک باشد */
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (es) { stage.classList.toggle("is-off", !es[es.length - 1].isIntersecting); }).observe(stage);
+    }
 
     /* نورافکن فرصت‌ها: برترین ملک‌ها یکی‌یکی بالای ساختمان‌ها ظاهر و پس از چند ثانیه محو می‌شوند (قابل کلیک) */
     var topOf = function (list) {
@@ -523,7 +509,7 @@
         }, mobile ? 5000 : 5600);
       };
       /* نزدیک‌ترین پنجرهٔ پیدای زیر کارت (چند گزینهٔ نزدیک، یکی تصادفی) */
-      var winEls = Array.prototype.slice.call(document.querySelectorAll("[data-hero] .win-lights rect"));
+      var winEls = Array.prototype.slice.call(document.querySelectorAll("[data-hero] svg:not(.win-tw) .win-lights rect"));
       var winBox = null;   // مختصات پنجره‌ها نسبت به سند؛ یک بار و در resize (نه در هر نوبت تایمر)
       var measureWins = function () {
         var sy = window.scrollY, sx = window.scrollX;
@@ -589,15 +575,35 @@
     /* تیلت سه‌بعدی کل صحنه با موس حذف شد (بازنقاشی پیوستهٔ کل صفحه و افت فریم) */
 
     /* اسکرول: لایه‌ها از هم باز می‌شوند و متن محو */
+    var drop = function (el, k) { return function () { return Math.round(el.offsetHeight * k); }; };
+    var line = { ease: "none", immediateRender: false };
     gsap.timeline({
-      scrollTrigger: { trigger: "[data-hero]", start: "top top", end: "bottom top", scrub: true },
+      scrollTrigger: { trigger: "[data-hero]", start: "top top", end: "bottom top", scrub: true, invalidateOnRefresh: true },
     })
-      .to(sun, { yPercent: -30, ease: "none" }, 0)
-      .to(far, { yPercent: 24, ease: "none" }, 0)
-      .to(near, { yPercent: 38, ease: "none" }, 0)
-      .to("[data-hero] .hero__content", { y: -120, autoAlpha: 0, ease: "none" }, 0)
-      .to(stats, { autoAlpha: 0, ease: "none" }, 0)
-      .to("[data-hero] .hero__scrim", { opacity: 1.4, ease: "none" }, 0);
+      .fromTo(sun, { y: 0 }, Object.assign({ y: drop(sun, -0.3) }, line), 0)
+      .fromTo(far, { y: 0 }, Object.assign({ y: drop(far, 0.24) }, line), 0)
+      .fromTo(near, { y: 0 }, Object.assign({ y: drop(near, 0.38) }, line), 0)
+      .fromTo("[data-hero] .hero__content", { y: 0, autoAlpha: 1 }, Object.assign({ y: -120, autoAlpha: 0 }, line), 0)
+      .fromTo(stats.children, { opacity: 1 }, Object.assign({ opacity: 0 }, line), 0);
+  }
+
+  /* پنجره‌های چشمک‌زن از نقاشی اصلی جدا و در دو لایهٔ مستقل گذاشته می‌شوند؛
+     وگرنه با هر فریمِ چشمک، کل نقاشی ساختمان‌ها دوباره کشیده می‌شد */
+  function twinkleLayers(near) {
+    var svg = near && near.querySelector("svg"), g = svg && svg.querySelector(".win-lights");
+    if (!g) return;
+    var groups = [[], []];
+    Array.prototype.slice.call(g.children).forEach(function (r, i) {
+      if ((i + 1) % 11 === 0) groups[1].push(r);
+      else if ((i + 1) % 7 === 0) groups[0].push(r);
+    });
+    groups.forEach(function (list, i) {
+      var layer = svg.cloneNode(false), lg = g.cloneNode(false);
+      layer.setAttribute("class", "win-tw win-tw--" + i);
+      list.forEach(function (r) { lg.appendChild(r); });
+      layer.appendChild(lg);
+      svg.parentNode.appendChild(layer);
+    });
   }
 
   /* ---------- قفل/رهاسازی اسکرول ---------- */
@@ -630,7 +636,12 @@
         gsap.to(btn, { autoAlpha: 0, y: 16, duration: 0.35, onComplete: function () { btn.hidden = true; lockChecking = false; } });
       }
     }
-    window.addEventListener("scroll", checkLock, { passive: true });
+    var lockTick = false;
+    window.addEventListener("scroll", function () {
+      if (lockTick) return;
+      lockTick = true;
+      requestAnimationFrame(function () { lockTick = false; checkLock(); });
+    }, { passive: true });
     window.addEventListener("resize", checkLock);
     window.addEventListener("load", checkLock);
     /* بعد از Intro هم یک بار بررسی شود */
