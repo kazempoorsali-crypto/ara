@@ -266,7 +266,7 @@
     var ORDER = ["tehran", "nama", "maket"], ready = { tehran: 1 }, timer = 0, visible = true, want = "tehran";
     var still = LITE || matchMedia("(prefers-reduced-motion: reduce)").matches;   /* تعویض فقط با دست */
     var pause = dots.querySelector("[data-scene-pause]"), paused = still;
-    var url = function (n) { return "/assets/img/hero/" + n + (FM.theme === "light" ? "-day" : "-night") + ".webp"; };
+    var url = function (n) { return "/assets/img/hero/" + (n === "maket" ? "maket-rangi" : n) + (FM.theme === "light" ? "-day" : "-night") + ".webp"; };
     var load = function (n, cb) {
       var im = new Image();
       im.onload = function () {
