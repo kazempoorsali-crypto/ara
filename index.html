@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fa" dir="rtl" data-theme="dark">
+<html lang="fa" dir="rtl" data-theme="dark" data-scene="maket">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -39,7 +39,7 @@
       var d = document.documentElement.getAttribute("data-theme") === "light" ? "day" : "night";
       var m = matchMedia("(max-width: 760px)").matches ? "-m" : "";
       var l = document.createElement("link");
-      l.rel = "preload"; l.as = "image"; l.type = "image/webp"; l.href = "/assets/img/hero/" + d + m + ".webp";
+      l.rel = "preload"; l.as = "image"; l.type = "image/webp"; l.href = "/assets/img/hero/maket-" + d + m + ".webp";
       document.head.appendChild(l);
     })();
   </script>
@@ -61,6 +61,24 @@
 
   <div class="scroll-progress" aria-hidden="true"><i id="scrollBar"></i></div>
 
+  <!-- نقش آیکن‌های سه‌بعدی -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <symbol id="i3-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
+    <symbol id="i3-calc" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/></symbol>
+    <symbol id="i3-city" viewBox="0 0 24 24"><path d="M4 21V9l6-3v15M10 21V4l9 4v13M2.5 21h19M14 11h1.5M14 15h1.5M7 12v.01M7 16v.01"/></symbol>
+    <symbol id="i3-rain" viewBox="0 0 24 24"><path d="M7 14.5a4 4 0 1 1 .7-7.9 5.2 5.2 0 0 1 9.9 1.6A3.2 3.2 0 0 1 17 14.5zM8 18l-1 2.5M12.5 18l-1 2.5M17 18l-1 2.5"/></symbol>
+    <symbol id="i3-wave" viewBox="0 0 24 24"><path d="M2.5 9c3-3 5-3 7.5 0s5 3 7.5 0 3-2 4-2M2.5 16c3-3 5-3 7.5 0s5 3 7.5 0 3-2 4-2"/></symbol>
+    <symbol id="i3-dome" viewBox="0 0 24 24"><path d="M12 2.5V5M6 13c0-5 6-5 6-8 0 3 6 3 6 8zM5 13h14v8H5zM10 21v-3.5a2 2 0 0 1 4 0V21"/></symbol>
+    <symbol id="i3-arch" viewBox="0 0 24 24"><path d="M3 21V5h18v16M3 21h18M7 21v-7c0-3 2-3.5 5-6 3 2.5 5 3 5 6v7"/></symbol>
+    <symbol id="i3-map" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+    <symbol id="i3-bolt" viewBox="0 0 24 24"><path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/></symbol>
+    <symbol id="i3-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol>
+    <symbol id="i3-down" viewBox="0 0 24 24"><path d="M3 6l6.5 6.5 4-4L21 16M21 10v6h-6"/></symbol>
+    <symbol id="i3-home" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 10v11h13V10M10 21v-6h4v6"/></symbol>
+    <symbol id="i3-tree" viewBox="0 0 24 24"><path d="M12 21v-8M12 3a5.5 5.5 0 0 1 4 9.3c-2 1.7-6 1.7-8 0A5.5 5.5 0 0 1 12 3zM7 21h10"/></symbol>
+    <symbol id="i3-shop" viewBox="0 0 24 24"><path d="M4 10v11h16V10M3 9l2-5h14l2 5c0 3-4.5 3-4.5 0 0 3-4.5 3-4.5 0 0 3-4.5 3-4.5 0C7.5 12 3 12 3 9zM9 21v-6h6v6"/></symbol>
+    <symbol id="i3-case" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V5h6v3M3 13h18"/></symbol>
+  </defs></svg>
   <!-- ══════════ ناوبری ══════════ -->
   <header class="nav" id="nav">
     <div class="nav__inner">
@@ -137,7 +155,8 @@
     <!-- ══════════ Hero ══════════ -->
     <section class="hero" id="hero" data-hero>
       <div class="hero__stage" data-hero-stage>
-        <!-- عکس شهر: شب و روز همان قاب؛ فقط عکس تم فعال دانلود می‌شود (WebP، اندازهٔ جدا برای گوشی و رایانه) -->
+        <!-- سه صحنه (ماکت، تهران، ساختمان)، هرکدام با نسخهٔ روز و شب. فقط ماکتِ تم فعال هنگام باز شدن دانلود می‌شود؛
+             دو صحنهٔ دیگر فقط در رایانه و پس از باز شدن کامل صفحه می‌آیند (initScenes در app.js) -->
         <div class="hero__photo" data-hero-photo aria-hidden="true"></div>
 
         <div class="hero__scrim" aria-hidden="true"></div>
@@ -158,16 +177,16 @@
           <!-- جعبهٔ دوتبه بالای صفحه: شکار فرصت در قطب‌های اصلی یا ماشین‌حساب رایگان، بدون اسکرول -->
           <div class="hbox" data-hbox>
             <div class="hbox__tabs" role="tablist">
-              <button type="button" role="tab" class="is-on" aria-selected="true" data-hbox-tab="hunt">🔍 شکار املاک زیر قیمت</button>
-              <button type="button" role="tab" aria-selected="false" data-hbox-tab="calc">🧮 ماشین‌حساب قیمت منصفانه (رایگان)</button>
+              <button type="button" role="tab" class="is-on" aria-selected="true" data-hbox-tab="hunt"><i class="i3 i3--green" aria-hidden="true"><svg><use href="#i3-search"/></svg></i>شکار املاک زیر قیمت</button>
+              <button type="button" role="tab" aria-selected="false" data-hbox-tab="calc"><i class="i3 i3--blue" aria-hidden="true"><svg><use href="#i3-calc"/></svg></i>ماشین‌حساب قیمت منصفانه (رایگان)</button>
             </div>
             <div class="hbox__panel" data-hbox-panel="hunt">
-              <a href="/app.html#/s?province=tehran,alborz&amp;sort=score&amp;opp=1">🏙 تهران و البرز</a>
-              <a href="/app.html#/s?province=gilan&amp;sort=score&amp;opp=1">🌧 رشت و گیلان</a>
-              <a href="/app.html#/s?province=mazandaran,golestan&amp;sort=score&amp;opp=1">🌊 مازندران و ساحلی</a>
-              <a href="/app.html#/s?city=mashhad&amp;sort=score&amp;opp=1">🕌 مشهد</a>
-              <a href="/app.html#/s?city=isfahan,shiraz&amp;sort=score&amp;opp=1">🏛 اصفهان و شیراز</a>
-              <a href="/app.html#/s?sort=score&amp;opp=1">🔥 همهٔ ایران</a>
+              <a href="/app.html#/s?province=tehran,alborz&amp;sort=score&amp;opp=1"><i class="i3 i3--blue" aria-hidden="true"><svg><use href="#i3-city"/></svg></i>تهران و البرز</a>
+              <a href="/app.html#/s?province=gilan&amp;sort=score&amp;opp=1"><i class="i3 i3--teal" aria-hidden="true"><svg><use href="#i3-rain"/></svg></i>رشت و گیلان</a>
+              <a href="/app.html#/s?province=mazandaran,golestan&amp;sort=score&amp;opp=1"><i class="i3 i3--teal" aria-hidden="true"><svg><use href="#i3-wave"/></svg></i>مازندران و ساحلی</a>
+              <a href="/app.html#/s?city=mashhad&amp;sort=score&amp;opp=1"><i class="i3 i3--gold" aria-hidden="true"><svg><use href="#i3-dome"/></svg></i>مشهد</a>
+              <a href="/app.html#/s?city=isfahan,shiraz&amp;sort=score&amp;opp=1"><i class="i3 i3--rose" aria-hidden="true"><svg><use href="#i3-arch"/></svg></i>اصفهان و شیراز</a>
+              <a href="/app.html#/s?sort=score&amp;opp=1"><i class="i3 i3--red" aria-hidden="true"><svg><use href="#i3-map"/></svg></i>همهٔ ایران</a>
             </div>
             <div class="hbox__panel" data-hbox-panel="calc" hidden>
               <span>شهر، محله، متراژ و سال ساخت را بدهید؛ بازهٔ قیمت منصفانهٔ ملک همان لحظه حساب می‌شود.</span>
@@ -183,6 +202,12 @@
           <a href="/sky.html" data-navpage class="hero__stat"><b data-count="0" data-stat="districts" data-suffix="">۰</b><small>محله با برآورد قیمت</small></a>
         </div>
 
+        <div class="hero__dots" data-hero-dots hidden role="group" aria-label="تصویر بخش اول">
+          <button type="button" data-scene-to="maket" aria-label="تصویر ماکت شهر" aria-pressed="true"><i></i></button>
+          <button type="button" data-scene-to="tehran" aria-label="تصویر تهران و البرز" aria-pressed="false"><i></i></button>
+          <button type="button" data-scene-to="nama" aria-label="تصویر ساختمان مدرن" aria-pressed="false"><i></i></button>
+          <button type="button" class="hero__pause" data-scene-pause aria-label="توقف تعویض خودکار تصویر" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="p1" d="M8 5v14M16 5v14"/><path class="p2" d="M8 5l11 7-11 7z"/></svg></button>
+        </div>
         <div class="hero__hint" data-hero-hint><span>اسکرول کنید</span><i></i></div>
       </div>
     </section>
@@ -211,12 +236,12 @@
     <section class="homefilter" id="homefilter">
       <div class="homefilter__inner">
         <div class="vcat-Bar" id="visualCats" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;justify-content:center;">
-          <button type="button" class="btn btn--ghost is-on" data-vp="" data-vc="" style="border-radius:100px;font-size:13px;padding:8px 16px;">🔥 همهٔ ایران</button>
-          <button type="button" class="btn btn--ghost" data-vp="mazandaran" data-vc="" style="border-radius:100px;font-size:13px;padding:8px 16px;">🌊 مازندران و ساحلی</button>
-          <button type="button" class="btn btn--ghost" data-vp="gilan" data-vc="rasht" style="border-radius:100px;font-size:13px;padding:8px 16px;">🌧️ رشت و گیلان</button>
-          <button type="button" class="btn btn--ghost" data-vp="tehran" data-vc="tehran" style="border-radius:100px;font-size:13px;padding:8px 16px;">🏙️ تهران و البرز</button>
-          <button type="button" class="btn btn--ghost" data-vp="khorasan_razavi" data-vc="mashhad" style="border-radius:100px;font-size:13px;padding:8px 16px;">🕌 مشهد</button>
-          <button type="button" class="btn btn--ghost" data-vp="fars" data-vc="shiraz" style="border-radius:100px;font-size:13px;padding:8px 16px;">🏛️ شیراز و اصفهان</button>
+          <button type="button" class="btn btn--ghost is-on" data-vp="" data-vc="" style="border-radius:100px;font-size:13px;padding:8px 16px;"><i class="i3 i3--red" aria-hidden="true"><svg><use href="#i3-map"/></svg></i>همهٔ ایران</button>
+          <button type="button" class="btn btn--ghost" data-vp="mazandaran" data-vc="" style="border-radius:100px;font-size:13px;padding:8px 16px;"><i class="i3 i3--teal" aria-hidden="true"><svg><use href="#i3-wave"/></svg></i>مازندران و ساحلی</button>
+          <button type="button" class="btn btn--ghost" data-vp="gilan" data-vc="rasht" style="border-radius:100px;font-size:13px;padding:8px 16px;"><i class="i3 i3--teal" aria-hidden="true"><svg><use href="#i3-rain"/></svg></i>رشت و گیلان</button>
+          <button type="button" class="btn btn--ghost" data-vp="tehran" data-vc="tehran" style="border-radius:100px;font-size:13px;padding:8px 16px;"><i class="i3 i3--blue" aria-hidden="true"><svg><use href="#i3-city"/></svg></i>تهران و البرز</button>
+          <button type="button" class="btn btn--ghost" data-vp="khorasan_razavi" data-vc="mashhad" style="border-radius:100px;font-size:13px;padding:8px 16px;"><i class="i3 i3--gold" aria-hidden="true"><svg><use href="#i3-dome"/></svg></i>مشهد</button>
+          <button type="button" class="btn btn--ghost" data-vp="fars" data-vc="shiraz" style="border-radius:100px;font-size:13px;padding:8px 16px;"><i class="i3 i3--rose" aria-hidden="true"><svg><use href="#i3-arch"/></svg></i>شیراز و اصفهان</button>
         </div>
         <div class="searchbar" role="group" aria-label="فیلتر منطقه">
           <label class="searchbar__field"><span>استان</span><select id="fProvince"><option value="">همهٔ استان‌ها</option></select></label>
@@ -317,7 +342,7 @@
             <label class="est__f"><span>محله</span><select id="qeDist"><option value="">انتخاب محله…</option></select></label>
           </div>
           <div class="est__kinds" id="qeKind" role="radiogroup" aria-label="نوع ملک">
-            <button type="button" data-k="apartment" class="is-on">🏢 آپارتمان</button><button type="button" data-k="villa">🏡 ویلا و خانه</button><button type="button" data-k="land">🌳 زمین</button><button type="button" data-k="shop">🏪 مغازه</button><button type="button" data-k="office">💼 اداری</button>
+            <button type="button" data-k="apartment" class="is-on"><i class="i3 i3--blue" aria-hidden="true"><svg><use href="#i3-city"/></svg></i>آپارتمان</button><button type="button" data-k="villa"><i class="i3 i3--green" aria-hidden="true"><svg><use href="#i3-home"/></svg></i>ویلا و خانه</button><button type="button" data-k="land"><i class="i3 i3--teal" aria-hidden="true"><svg><use href="#i3-tree"/></svg></i>زمین</button><button type="button" data-k="shop"><i class="i3 i3--rose" aria-hidden="true"><svg><use href="#i3-shop"/></svg></i>مغازه</button><button type="button" data-k="office"><i class="i3 i3--gold" aria-hidden="true"><svg><use href="#i3-case"/></svg></i>اداری</button>
           </div>
           <div class="est__row">
             <label class="est__f"><span>متراژ (متر)</span><input id="qeArea" type="number" inputmode="numeric" min="15" max="5000" value="100" required></label>
@@ -344,9 +369,9 @@
         <p class="eyebrow">ابزار حرفه‌ای‌های بازار مسکن</p>
         <h2 class="section-title" id="prosT">چرا مشاوران املاک و سرمایه‌گذاران هر روز از فرصت ملک استفاده می‌کنند؟</h2>
         <div class="pros__grid">
-          <article class="pros__card"><i aria-hidden="true">⚡</i><h3>فایلینگ خودکار شکارهای زیر قیمت</h3><p>برای هر منطقه «خبرم کن» بسازید؛ آگهی تازه‌ای که زیر برآورد بازار محله باشد، همان لحظه در تلگرام یا بله به دستتان می‌رسد.</p></article>
-          <article class="pros__card"><i aria-hidden="true">📄</i><h3>برگهٔ تحلیل قیمت با نام خودتان</h3><p>برای هر ملک یا محاسبه، برگهٔ قابل چاپ با بازهٔ ارزش، مقایسه با میانهٔ محله و اثر مشخصات بسازید و با نام و شمارهٔ خودتان به مالک یا خریدار نشان دهید.</p></article>
-          <article class="pros__card"><i aria-hidden="true">📉</i><h3>رادار فروشنده‌های واقعی</h3><p>آگهی‌هایی که فروشنده قیمتشان را پایین آورده، جدا و به ترتیب تازگی دیده می‌شوند؛ معمولاً همین‌ها جای مذاکره دارند.</p></article>
+          <article class="pros__card"><i class="i3 i3--gold" aria-hidden="true"><svg><use href="#i3-bolt"/></svg></i><h3>فایلینگ خودکار شکارهای زیر قیمت</h3><p>برای هر منطقه «خبرم کن» بسازید؛ آگهی تازه‌ای که زیر برآورد بازار محله باشد، همان لحظه در تلگرام یا بله به دستتان می‌رسد.</p></article>
+          <article class="pros__card"><i class="i3 i3--blue" aria-hidden="true"><svg><use href="#i3-doc"/></svg></i><h3>برگهٔ تحلیل قیمت با نام خودتان</h3><p>برای هر ملک یا محاسبه، برگهٔ قابل چاپ با بازهٔ ارزش، مقایسه با میانهٔ محله و اثر مشخصات بسازید و با نام و شمارهٔ خودتان به مالک یا خریدار نشان دهید.</p></article>
+          <article class="pros__card"><i class="i3 i3--red" aria-hidden="true"><svg><use href="#i3-down"/></svg></i><h3>رادار فروشنده‌های واقعی</h3><p>آگهی‌هایی که فروشنده قیمتشان را پایین آورده، جدا و به ترتیب تازگی دیده می‌شوند؛ معمولاً همین‌ها جای مذاکره دارند.</p></article>
         </div>
       </div>
     </section>
