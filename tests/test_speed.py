@@ -1,4 +1,5 @@
 """تضمین‌های سرعت: شاخص‌ها، عکس روی دیسک، ارزش‌گذاری بدون بازنویسی بیهوده، نسخهٔ محتوایی فایل‌ها و وزن تصویرها."""
+import re
 import sys
 import tempfile
 import time
@@ -74,4 +75,12 @@ m = A.min_css(css)
 check("CSS فشرده سالم است", m.count(b"{") == m.count(b"}") and b"/*" not in m and len(m) < len(css))
 for n, cap in (("night", 140), ("day", 140), ("night-m", 70), ("day-m", 70)):
     check(f"عکس بخش اول {n} سبک است", (ROOT / f"assets/img/hero/{n}.webp").stat().st_size < cap * 1024)
+
+# یک ساختار: نه انتخاب طراحی، نه لایهٔ موازی، نه دادهٔ ساختگی
+front = {p: p.read_text(encoding="utf-8-sig") for p in [*ROOT.glob("*.html"), *(ROOT / "assets/js").glob("*.js"), *(ROOT / "assets/css").glob("*.css"), *(ROOT / "assets/site").rglob("*.*")]}
+bad = [p.name for p, t in front.items() if re.search(r"data-design|fmDesign|SAMPLE_LISTINGS|useSamples|name=\"design\"", t)]
+check(f"هیچ طراحی دوم یا دادهٔ نمونه‌ای در کد نیست {bad}", not bad)
+miss = [f"{p.name}→{u}" for p, t in front.items() if p.suffix == ".html" for u in re.findall(r'(?:src|href)="/?(assets/[^"?]+\.(?:js|css))', t) if not (ROOT / u).exists()]
+check(f"همهٔ فایل‌های صفحه‌ها وجود دارند {miss}", not miss)
+check("تنظیمات سایت داخل خود صفحه می‌آید", "<!--APP_BOOT-->" in front[ROOT / "app.html"])
 print(f"\nهمهٔ {ok} بررسی سرعت گذشت")

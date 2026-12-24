@@ -7,7 +7,6 @@ const App = (() => {
   const state = { favs: new Set(store.get("favs", [])), compare: [], map: null, layer: null, markers: {} };
   const view = () => $("#view");
   let cfg = null;
-  const CONF = { high: "اطمینان زیاد", medium: "اطمینان متوسط", low: "اطمینان کم" };
 
   /* ---------- راه‌اندازی ---------- */
   async function boot() {
@@ -21,7 +20,6 @@ const App = (() => {
     (R.provinces || []).forEach((p) => { if (!PROVINCES.some((x) => x.id === p.id)) PROVINCES.push(p); });
     (R.cities || []).forEach((c) => { if (!CITIES.some((x) => x.id === c.id)) CITIES.push(c); });
     applySite();
-    if (false) {}
     updateFavCount();
     updateAccount();
     liveNumbers();
@@ -57,7 +55,7 @@ const App = (() => {
     m.id = "acctMenu"; m.className = "amenu"; m.setAttribute("role", "menu");
     m.innerHTML = `<div class="amenu__head"><b dir="ltr">${esc(me.phone || "")}</b><span class="${me.active ? "ok-text" : ""}">${me.owner ? "دسترسی کامل و دائمی (مدیر)" : me.free ? "دسترسی کامل و رایگان" : me.active ? `${me.trial ? "دورهٔ رایگان" : "اشتراک فعال"}، ${fa(me.days_left)} روز باقی‌مانده` : "بدون اشتراک فعال"}</span></div>
       ${me.active ? "" : `<button type="button" class="amenu__sub" role="menuitem" data-a="sub">${icon("spark")}<span><b>فعال‌سازی اشتراک</b><small>هفتگی یا ماهانه، با بله‌پی یا بزن به کارت</small></span></button>`}
-      <a role="menuitem" href="#/account">${icon("user")} حساب من</a>
+      <a role="menuitem" href="/account.html">${icon("user")} حساب من</a>
       <a role="menuitem" href="#/support">${icon("chat")} پشتیبانی و تیکت‌ها</a>
       <button type="button" role="menuitem" data-a="out">${icon("logout")} خروج</button>`;
     document.body.append(m);
@@ -124,6 +122,15 @@ const App = (() => {
     return { path: path || "", params: Object.fromEntries(new URLSearchParams(query || "")) };
   }
   let lastPath = null;
+  /* پاسخ سرور نرسید: پیام روشن و دکمهٔ «دوباره»، نه اسکلت خاکستریِ بی‌پایان */
+  function netFail(box, retry, err) {
+    if (!box) return;
+    box.innerHTML = `<div class="empty" style="grid-column:1/-1"><h3>ارتباط با سرور برقرار نشد</h3><p>اینترنت کند یا قطع است؛ دوباره امتحان کنید.</p><button type="button" class="btn btn--hot" data-retry>دوباره</button></div>`;
+    box.querySelector("[data-retry]").addEventListener("click", retry);
+    console.warn("net", err);
+  }
+  // صفحه‌ای که دادهٔ خودش را از سرور می‌گیرد
+  const netPage = (p) => p.catch((e) => { if (view().querySelector(".skeleton") || !view().children.length) netFail(view(), route, e); else console.error(e); });
   function route() {
     document.querySelectorAll(".lightbox").forEach((m) => m.remove());
     const { path, params } = parseHash();
@@ -136,21 +143,18 @@ const App = (() => {
       $(`[data-nav="${key}"]`)?.classList.add("is-on");
       if (lastPath === "s") { searchPage.update(params); return; }
       searchPage.render(params);
-    } else if (page === "ad" && arg) adPage(decodeURIComponent(arg));
-    else if (page === "saved") savedPage();
+    } else if (page === "ad" && arg) netPage(adPage(decodeURIComponent(arg)));
+    else if (page === "saved") netPage(savedPage());
     else if (page === "tools") toolsPage();
-    else if (page === "market") { $('[data-nav="market"]').classList.add("is-on"); marketPage(params); }
+    else if (page === "market") { $('[data-nav="market"]').classList.add("is-on"); netPage(marketPage(params)); }
     else if (page === "method") { $('[data-nav="method"]').classList.add("is-on"); methodPage(); }
-    else if (page === "account") accountPage(params);
-    else if (page === "invoice") invoicePage(arg);
-    else if (page === "reset") resetPage(params);
     else if (page === "faq") faqPage();
-    else if (page === "support") supportPage(params);
+    else if (page === "support") netPage(supportPage(params));
     else if (page === "p") contentPage("/" + path.split("/").slice(1).join("/"));
     else if (page === "sky") skyPage();
     // صفحهٔ اصلیِ سایت قبلی دیگر نمایش داده نمی‌شود: مستقیم به صفحهٔ اصلی سایت جدید (بدون بار شدن دوبارهٔ نسخهٔ قدیمی)
     else if (!document.documentElement.classList.contains("embed") && (location.pathname === "/app.html" || location.hash === "#/" || !location.hash)) { location.replace("/"); return; }
-    else homePage();
+    else skyPage();   // حالت جاسازی بدون نشانی
     document.documentElement.classList.add("app-ready");
     // متن «دربارهٔ بازار» که سرور برای همین نشانی ساخته، فقط روی همان صفحه دیده می‌شود
     const st = $("#seoText");
@@ -173,6 +177,9 @@ const App = (() => {
     $$(".dock a").forEach((a) => a.classList.toggle("is-on", a.dataset.dock === (page || "home") || (a.dataset.dock === "s" && page === "s")));
   }
   const go = (hash) => { location.hash = hash; };
+  // حساب و فاکتور یک صفحهٔ واحد دارند
+  const goAccount = () => { location.href = "/account.html"; };
+  const showInvoice = (pid) => { location.href = "/account.html?invoice=" + encodeURIComponent(pid); };
   const toQuery = (f) => new URLSearchParams(Object.entries(f).filter(([, v]) => v !== "" && v != null && v !== 0 && v !== false)).toString();
   const median = (a) => { const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : 0; };
 
@@ -213,325 +220,6 @@ const App = (() => {
 
   /* ---------- صفحه اصلی ---------- */
   let boardTimer = null;
-  async function homePage() {
-    clearInterval(boardTimer);
-    const st = DataLayer.stats;
-    let deal = "";
-    view().innerHTML = `
-    <section class="hero">
-      <div class="wrap hero__grid">
-        <div>
-          <span class="kicker">تحلیل هوشمند ارزش ملک</span>
-          <h1>هر ملک یک قیمت دارد؛<br>ما <span class="accent">ارزش واقعی</span> آن را پیدا می‌کنیم.</h1>
-          <p class="hero__lead"><b>آیا این ملک واقعاً ارزش خرید دارد؟</b> پیش از یک تصمیم چندمیلیاردی، قیمت هر آگهی را با محلهٔ خودش، سن بنا، متراژ، طبقه و امکانات می‌سنجیم و نشان می‌دهیم کجا فرصت است و کجا گران.</p>
-          <div class="hero__cta"><a class="btn btn--gold btn--lg" href="#/tools">ارزیابی یک ملک</a><a class="btn btn--line btn--lg" href="#/s?sort=score&opp=1">مشاهدهٔ فرصت‌های بازار ${icon("arrow")}</a></div>
-          <form class="search-card" id="heroForm" autocomplete="off">
-            <div class="search-card__tabs">
-              <div class="search-card__deals" id="heroDeals" style="margin-inline-start:0">
-                <button type="button" class="is-on" data-d="">همه</button><button type="button" data-d="sale">خرید</button><button type="button" data-d="presale">پیش‌فروش</button><button type="button" data-d="rent">رهن و اجاره</button><button type="button" data-d="daily">روزانه</button>
-              </div>
-            </div>
-            <div class="loc-row" aria-label="انتخاب محدوده">
-              <label class="loc-row__f"><span>استان (چند انتخابی)</span><div id="hProv"></div></label>
-              <label class="loc-row__f"><span>شهر (چند انتخابی)</span><div id="hCity"></div></label>
-              <label class="loc-row__f"><span>محله</span><div id="hDist"></div></label>
-            </div>
-            <div class="atags" id="hTags" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px"></div>
-            <label class="loc-opp"><input type="checkbox" id="hOpp" checked> فقط فرصت‌ها</label>
-            <div class="search-row">
-              <span class="search-row__ai">${icon("spark")}</span>
-              <input id="heroQ" placeholder="جزئیات دلخواه (اختیاری)؛ مثلاً: ۲ خوابه زیر ۸ میلیارد" aria-label="جست‌وجو" />
-              <button class="btn btn--hot btn--lg">یافتن فرصت‌ها</button>
-            </div>
-            <div class="parsed" id="heroParsed" aria-live="polite"></div>
-          </form>
-          <div class="hero__quick" id="heroQuick">${["فرصت‌های آپارتمان رشت", "ویلای ساحلی نوشهر", "آپارتمان رهن ساری", "زمین سنددار لاهیجان", "ویلا کلاردشت"].map((q) => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>
-        </div>
-        <aside class="sky" id="sky" aria-label="نقشهٔ سه‌بعدی قیمت محله‌ها">
-          <div class="sky__head"><span class="sky__live"><i></i>${DataLayer.samples ? "داده نمونه" : "زنده"}</span><b id="skyTitle">قیمت محله‌ها، سه‌بعدی</b><small id="skySub">شهرهای دارای آگهی نقطه‌های نورانی‌اند. شهری را در جست‌وجو انتخاب کنید یا روی نقطه‌اش بزنید تا به آن پرواز کنیم؛ ارتفاع هر ستون میانهٔ قیمت هر متر محله است و ستون سبز یعنی فرصت شناسایی‌شده دارد.</small></div>
-          <div class="sky__stage" id="skyStage"><svg id="skySvg" viewBox="-300 -230 600 420" role="img" aria-label="برج‌های قیمت محله‌ها"></svg></div>
-          <div class="sky__tip" id="skyTip" hidden></div>
-          <div class="sky__kpis">
-            <div><b data-live="total">${fa(st.total || 0)}</b><span>آگهی بررسی‌شده</span></div>
-            <div class="is-hot"><b data-live="deals">${fa(st.deals || 0)}</b><span>فرصت شناسایی‌شده</span></div>
-            <div><b data-live="excluded">${fa(st.excluded || 0)}</b><span>مشکوک یا کنار رفت</span></div>
-          </div>
-          <p class="sky__hint">بکشید تا بچرخد. با انتخاب یک یا چند شهر یا استان در جست‌وجو، کادر همان‌جا را نشان می‌دهد.</p>
-        </aside>
-      </div>
-    </section>
-    <section class="wrap">
-      <div class="strip">
-        <div><b data-live="ranked">${fa(st.ranked || 0)}</b><span>آگهی دارای امتیاز</span></div>
-        <div><b data-live="today">${fa(st.today || 0)}</b><span>آگهی تازه در ۲۴ ساعت</span></div>
-        <div><b data-live="drops">${fa(st.drops || 0)}</b><span>کاهش قیمت ثبت‌شده</span></div>
-        <div><b data-live="cities">${fa(Object.keys(st.cities || {}).length)}</b><span>شهر دارای آگهی از <i data-live="citiesAll">${fa(CITIES.length)}</i></span></div>
-      </div>
-    </section>
-    <section class="scene" id="pinScene" aria-label="فرصت ملک در یک نگاه">
-      <div class="scene__stage">
-        <div class="scene__pic scene__pic--house" aria-hidden="true"><img class="dim" src="/assets/img/scene/house-dim.${IMGX}" alt="" decoding="async"><img class="ph" src="/assets/img/scene/house-1280.${IMGX}" srcset="/assets/img/scene/house-1280.${IMGX} 1280w, /assets/img/scene/house.${IMGX} 2400w" sizes="100vw" alt="" decoding="async"><i class="scene__sweep"></i></div>
-        <div class="scene__pic scene__pic--living" aria-hidden="true"><img class="dim" src="/assets/img/scene/living-dim.${IMGX}" alt="" loading="lazy" decoding="async"><img class="ph" src="/assets/img/scene/living-1280.${IMGX}" srcset="/assets/img/scene/living-1280.${IMGX} 1280w, /assets/img/scene/living.${IMGX} 2400w" sizes="100vw" alt="" loading="lazy" decoding="async"><i class="scene__sweep"></i></div>
-        <div class="scene__shade" aria-hidden="true"></div>
-        <div class="scene__mark" aria-hidden="true"><div class="scene__rot">${Array.from({ length: 12 }, (_, i) => `<svg viewBox="0 0 48 48" style="--z:${i}"><path class="r" d="M10 25l13-13 13 13"/><path class="w" d="M6 33c5-3.8 10-3.8 15 0s10 3.8 15 0"/><circle cx="39" cy="10" r="4.2"/></svg>`).join("")}</div></div>
-        <p class="scene__hint" aria-hidden="true">اسکرول کنید تا چراغ‌ها روشن شوند؛ نشانگر را روی تصویر بکشید</p>
-        <div class="scene__step" data-step="0"><b data-live="total">${fa(st.total || 0)}</b><span>آگهی که قیمتش را با محلهٔ خودش سنجیده‌ایم</span></div>
-        <div class="scene__step scene__step--end" data-step="1"><b data-live="deals">${fa(st.deals || 0)}</b><span>فرصت شناسایی‌شده با فاصلهٔ معنادار از برآورد بازار</span></div>
-        <div class="scene__step" data-step="2"><b data-live="cities">${fa(Object.keys(st.cities || {}).length)}</b><span>شهر زیر پوشش، محله به محله</span></div>
-        <div class="scene__step scene__step--why" data-step="3"><h2>چرا فرصت ملک؟</h2><p>قیمت آگهی، پیشنهاد فروشنده است، نه ارزش بازار. ما هر آگهی را با محلهٔ خودش، سن بنا، متراژ و امکانات می‌سنجیم، اثر تبانی و قیمت‌سازی را کنار می‌گذاریم و دلیل هر عدد را نشان می‌دهیم.</p></div>
-        <div class="scene__dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      </div>
-    </section>
-    <section class="section unified-market-sec">
-      <div class="wrap unified-grid">
-        <!-- ستون راست: مشکل بازار مسکن -->
-        <div class="market-col-problem">
-          <span class="kicker">چالش بازار مسکن</span>
-          <h2>قیمت اعلام‌شده،<br>همیشه ارزش واقعی نیست.</h2>
-          <p class="unified-desc">خرید ملک تصمیمی چندمیلیاردی است، اما ابزار تصمیم‌گیری علمی کمتر در دسترس خریدار است.</p>
-
-          <div class="problem-cards-list">
-            <div class="prob-card">
-              <span class="prob-num">۱</span>
-              <div><b>قیمت مالک</b><p>ممکن است احساسی باشد یا از آگهی‌های گران‌تر الگو گرفته باشد.</p></div>
-            </div>
-            <div class="prob-card">
-              <span class="prob-num">۲</span>
-              <div><b>قیمت مشاور</b><p>ممکن است زیر اثر شرایط معامله و درصد کمیسیون باشد.</p></div>
-            </div>
-            <div class="prob-card">
-              <span class="prob-num">۳</span>
-              <div><b>قیمت آگهی‌ها</b><p>قیمت پیشنهادی است نه ارزش بازار؛ گاهی چند دلال هماهنگ آن را بالا می‌برند.</p></div>
-            </div>
-            <div class="prob-card">
-              <span class="prob-num">۴</span>
-              <div><b>مقایسهٔ دستی</b><p>بدون در نظر گرفتن سن بنا، طبقه، متراژ و امکانات، مقایسه گمراه‌کننده است.</p></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- ستون چپ: راه‌حل و ۵ حکم فرصت ملک با دیزاین ۳ بعدی سه‌لایه -->
-        <div class="market-col-solution">
-          <div class="sol-header">
-            <span class="kicker">پاسخ هوشمند فرصت ملک</span>
-            <h2>هر آگهی، یک حکم روشن</h2>
-            <p>امتیاز ۰ تا ۱۰۰ بر پایه مدل آماری محله، سن بنا، طبقه و الگوریتم‌های ضدتبانی</p>
-          </div>
-
-          <div class="tiers-stack">
-            <!-- ۱. فرصت طلایی -->
-            <div class="tier-card tier-card--gold">
-              <div class="tier-badge">فرصت طلایی</div>
-              <div class="tier-info"><b>نمره ۸۵ تا ۱۰۰</b><span>دست‌کم ۲۲٪ زیر ارزش برآوردی محله، با اطمینان کافی و فول‌امکانات</span></div>
-            </div>
-
-            <!-- ۲. فرصت مناسب -->
-            <div class="tier-card tier-card--good">
-              <div class="tier-badge">فرصت مناسب</div>
-              <div class="tier-info"><b>نمره ۶۵ تا ۸۴</b><span>دست‌کم ۱۵٪ فاصله با برآورد بازار (یا قیمت عالی با کسر برخی امکانات)</span></div>
-            </div>
-
-            <!-- ۳. قیمت متعادل -->
-            <div class="tier-card tier-card--fair">
-              <div class="tier-badge">قیمت متعادل</div>
-              <div class="tier-info"><b>نمره ۵۰ تا ۶۴</b><span>هم‌سطح ارزش برآوردی و عرف منصفانه محله</span></div>
-            </div>
-
-            <!-- ۴. بالاتر از ارزش واقعی -->
-            <div class="tier-card tier-card--high">
-              <div class="tier-badge">بالاتر از ارزش واقعی</div>
-              <div class="tier-info"><b>نمره ۳۵ تا ۴۹</b><span>دست‌کم ۱۵٪ گران‌تر از ارزش واقعی محله</span></div>
-            </div>
-
-            <!-- ۵. قیمت غیرمنطقی -->
-            <div class="tier-card tier-card--over">
-              <div class="tier-badge">قیمت غیرمنطقی</div>
-              <div class="tier-info"><b>نمره زیر ۳۵</b><span>دست‌کم ۳۰٪ حباب قیمتی یا ارزانی غیرعادی و مشکوک</span></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-    <section class="section">
-      <div class="wrap">
-        <div class="sec-head">
-          <div><span class="kicker">فرصت‌های طلایی بازار</span><h2>املاکی که بالاترین امتیاز فرصت را گرفته‌اند</h2><p>امتیاز ۰ تا ۱۰۰ رتبهٔ آگهی در محلهٔ خودش است: بهترین فرصت هر محله ۱۰۰، آگهی هم‌قیمت محله ۵۰ و آگهی‌ای که فرصت نیست حداکثر ۶۴.</p></div>
-          <div class="seg" id="feedS"><button class="is-on" data-s="score">بهترین فرصت</button><button data-s="deal">بیشترین فاصله</button><button data-s="new">تازه‌ترین</button><button data-s="drop">کاهش قیمت</button></div>
-        </div>
-        <div class="cards" id="feed"></div>
-        <div style="text-align:center;margin-top:28px"><a class="btn btn--line" id="feedMore" href="#/s?sort=score&opp=1">همه فرصت‌ها ${icon("arrow")}</a></div>
-      </div>
-    </section>
-    <section class="section section--sunk" id="glance"></section>
-    <section class="section" id="showcase" hidden>
-      <div class="wrap"><div class="sec-head"><div><span class="kicker">ویترین</span><h2>فرصت‌های عکس‌دار، بی‌پرچم احتیاط</h2><p>فرصت‌هایی که عکس دارند و در متنشان نشانهٔ سند ناقص، مستأجر یا عکس غیرواقعی نیست.</p></div></div>
-      <div class="cards" id="showGrid"></div></div>
-    </section>
-    ${methodTeaser()}
-    <section class="section section--sunk">
-      <div class="wrap">
-        <div class="sec-head"><div><span class="kicker">راهنمای محلی</span><h2>شهر به شهر، استان به استان</h2><p>تعداد آگهی و میانه قیمت هر متر در هر شهر، از آگهی‌های پاک‌سازی‌شده همین سامانه. استان‌های تازه به‌تدریج اضافه می‌شوند.</p></div><a class="btn btn--line" href="#/market">بازار محله‌ها</a></div>
-        <div class="rail" id="provRail">
-          <button type="button" class="rail__btn rail__btn--prev" data-rail="-1" aria-label="استان‌های قبلی">${icon("arrow")}</button>
-          <div class="prov prov--rail" id="provList">${provinceColumns(st)}</div>
-          <button type="button" class="rail__btn rail__btn--next" data-rail="1" aria-label="استان‌های بعدی">${icon("arrow")}</button>
-        </div>
-        <div class="rail__foot"><button type="button" class="btn btn--line btn--sm" id="provAll" aria-expanded="false">نمایش همهٔ استان‌ها</button></div>
-      </div>
-    </section>
-    <section class="section trust">
-      <div class="wrap trust__grid">
-        <div><span class="kicker">چرا به عددها اعتماد کنیم؟</span><h2>شفاف، مستقل، قابل وارسی</h2></div>
-        <div class="trust__items">
-          <div><b>بدون کمیسیون و بدون فروش</b><span>رتبهٔ آگهی‌ها خریدنی نیست و هیچ انسانی امتیاز را دستی تغییر نمی‌دهد.</span></div>
-          <div><b>هر عدد، دلیلش را دارد</b><span>برای هر آگهی شناسنامهٔ قیمت، اثر هر ویژگی و تعداد آگهی‌های مقایسه نشان داده می‌شود.</span></div>
-          <div><b>ضد تبانی و ضد قیمت‌سازی</b><span>آگهی‌های یک فروشنده یک رأی دارند، قیمت محله با محله‌های مجاور سنجیده می‌شود و افزایش قیمت پس از درج اثری ندارد.</span></div>
-          <div><b>دقت سنجیده‌شده</b><span>خطای برآورد هر آگهی بدون خود آن اندازه‌گیری و در روش ارزش‌گذاری گزارش می‌شود.</span></div>
-        </div>
-      </div>
-    </section>
-    <section class="section consult">
-      <div class="wrap consult__box">
-        <div class="beams" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        <div><span class="kicker">درخواست مشاوره</span><h2>برای یک تصمیم مشخص کمک می‌خواهید؟</h2><p>هدف‌تان را بگویید: سکونت، سرمایه‌گذاری یا اجاره‌داری. آگهی یا محلهٔ موردنظر را بفرستید تا تحلیلش را با شما مرور کنیم.</p></div>
-        <div class="consult__act"><a class="btn btn--gold btn--lg" href="#/support">ثبت درخواست مشاوره</a><a class="btn btn--line btn--lg" href="#/tools">ارزیابی سریع یک ملک</a></div>
-      </div>
-    </section>
-    ${plansSection()}
-    <section class="section section--sunk"><div class="wrap faq-wrap"><div class="sec-head"><div><span class="kicker">پرسش‌ها و پاسخ‌ها</span><h2>${FW("پیش از اشتراک بدانید")}</h2></div><a class="btn btn--line" href="#/faq">همهٔ پرسش‌ها</a></div>${faqHTML(5)}</div></section>`;
-
-    $("#heroDeals").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; deal = b.dataset.d; $$("#heroDeals button").forEach((x) => x.classList.toggle("is-on", x === b)); });
-    $("#heroQ").addEventListener("input", (e) => {
-      const v = e.target.value.trim();
-      const { tags } = v.length > 2 ? NLP.parseQuery(v) : { tags: [] };
-      $("#heroParsed").innerHTML = tags.length ? `<span>برداشت:</span>${tags.map((t) => `<span class="ptag">${esc(t)}</span>`).join("")}` : "";
-    });
-    const H = { provs: [], cities: [], dist: "", dq: "" };
-    const drawHTags = () => {
-      const el = $("#hTags");
-      if (!el) return;
-      const tags = [];
-      H.provs.forEach((p) => tags.push({ k: "prov", id: p, label: "استان " + (PROVINCES.find((x) => x.id === p)?.name || p) }));
-      H.cities.forEach((c) => tags.push({ k: "city", id: c, label: UI.cityOf(c)?.name || c }));
-      el.innerHTML = tags.map((t) => `<button type="button" class="atag" data-k="${t.k}" data-id="${t.id}"><span>${esc(t.label)}</span>${icon("x", 'width="12" aria-hidden="true"')}</button>`).join("");
-      clearTimeout(drawHTags.t);
-      drawHTags.t = setTimeout(() => liveSelect(st, { provs: H.provs, cities: H.cities }), 250);  // کادر زنده هم‌گام با فیلتر
-    };
-
-    $("#hTags")?.addEventListener("click", (e) => {
-      const b = e.target.closest("[data-k]"); if (!b) return;
-      if (b.dataset.k === "prov") H.provs = H.provs.filter((x) => x !== b.dataset.id);
-      if (b.dataset.k === "city") H.cities = H.cities.filter((x) => x !== b.dataset.id);
-      if (b.dataset.k === "prov") refreshCities();
-      drawHTags();
-    });
-
-    $("#heroForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const v = $("#heroQ").value.trim();
-      const dl = deal === "presale" ? { deal: "sale", presale: 1 } : deal ? { deal } : {};
-      const f = v ? { ...NLP.parseQuery(v, dl).filters, ...(deal === "presale" ? dl : {}) } : dl;
-      if (H.provs.length) f.province = H.provs.join(",");
-      if (H.cities.length) f.city = H.cities.join(",");
-      if (H.dist) f.district = H.dist;
-      if (H.dq) f.dq = H.dq;
-      if ($("#hOpp").checked) f.opp = 1;
-      go("#/s?" + toQuery({ sort: "score", ...f }));
-    });
-
-    // فهرست شهرها فقط شهرهای استان‌های انتخاب‌شده (یک یا چند استان)؛ بدون استان، همهٔ شهرها
-    const hCities = () => CITIES.filter((c) => !H.provs.length || H.provs.includes(c.province))
-      .map((c) => ({ id: c.id, label: c.name, hint: (PROVINCES.find((p) => p.id === c.province) || {}).name }));
-    const refreshCities = () => {
-      // شهرهای انتخابی که در استان‌های انتخاب‌شده نیستند کنار می‌روند
-      if (H.provs.length) H.cities = H.cities.filter((id) => H.provs.includes(UI.cityOf(id)?.province));
-      {
-        hCity.setItems(hCities(), null);
-        const inp = $("#hCity input");
-        if (inp) inp.placeholder = H.provs.length ? `افزودن شهر از ${H.provs.map((p) => PROVINCES.find((x) => x.id === p)?.name || p).join(" و ")}...` : "افزودن شهر...";
-      }
-    };
-    UI.combo($("#hProv"), { items: PROVINCES.map((p) => ({ id: p.id, label: p.name })), value: null, allLabel: "انتخاب استان", placeholder: "افزودن استان...",
-      onChange: ({ id }) => { if (id && !H.provs.includes(id)) { H.provs.push(id); refreshCities(); drawHTags(); } } });
-    const hCity = UI.combo($("#hCity"), { items: hCities(), value: null, allLabel: "انتخاب شهر", placeholder: "افزودن شهر...",
-      onChange: async ({ id }) => {
-        if (!id) return;
-        if (!H.cities.includes(id)) { H.cities.push(id); drawHTags(); }
-        H.dist = "";
-        const r = await DataLayer.districts(id, ["sale", "", "presale"].includes(deal) ? "sale" : deal).catch(() => ({ items: [] }));
-        hDist.setItems(r.items.map((x) => ({ id: x.name, label: x.name, hint: fa(x.n) + " آگهی" })), null);
-        if ($("#hDist input")) $("#hDist input").placeholder = r.items.length ? "همهٔ محله‌ها" : "محله‌ها";
-      } });
-    const hDist = UI.combo($("#hDist"), { items: [], value: null, allLabel: "همهٔ محله‌ها", placeholder: "انتخاب یا نوشتن نام محله",
-      // محله‌ای که در فهرست نیست: در متن آگهی‌های شهر انتخابی جست‌وجو می‌شود
-      freeText: (q) => `جست‌وجوی «${q}» در آگهی‌های ${H.cities.length ? H.cities.map((c) => UI.cityOf(c)?.name || c).join(" و ") : "همهٔ شهرها"}`,
-      onChange: ({ id, free }) => { H.dist = id || ""; H.dq = free || ""; } });
-    $("#heroQuick").addEventListener("click", (e) => { const c = e.target.closest("[data-q]"); if (c) { $("#heroQ").value = c.dataset.q; $("#heroForm").requestSubmit(); } });
-
-    const top = (await DataLayer.search({ sort: "score", ranked: 1, limit: 15 })).items;
-    let off = 0;
-    const drawBoard = () => {
-      if (!$("#boardList")) return;
-      const rows = top.slice(off, off + 5);
-      if (rows.length < 5) rows.push(...top.slice(0, Math.min(top.length, 5 - rows.length)));
-      $("#boardList").innerHTML = rows.length ? rows.map((l, i) => `<li><a class="board__row" style="animation-delay:${i * 60}ms" href="#/ad/${encodeURIComponent(l.id)}"><b>${UI.tt(l.title)}</b><span class="board__price">${l.score != null ? fa(Math.round(l.score)) + " امتیاز" : ""}</span><span>${esc(l.city_name || UI.cityOf(l.city_key)?.name || "")}${l.district ? "، " + esc(l.district) : ""}، ${esc(UI.pinLabel(l))}</span><span style="text-align:left">${l.verdict && l.verdict.delta < 0 ? UI.gapPct(l.verdict) + " فاصله با برآورد" : ""}</span></a></li>`).join("")
-        : `<li class="board__row"><span>با جمع شدن آگهی کافی، فرصت‌ها اینجا نمایش داده می‌شوند.</span></li>`;
-      off = (off + 5) % Math.max(5, top.length);
-    };
-    drawBoard();
-    if (top.length > 5) boardTimer = setInterval(() => { if (!$("#boardList")) clearInterval(boardTimer); else if (!document.hidden) drawBoard(); }, 6000);
-
-    let fs = "score";
-    const drawFeed = async () => {
-      $("#feed").innerHTML = Array.from({ length: 4 }, () => '<div class="skeleton"></div>').join("");
-      const f = { sort: fs, ...(fs === "drop" ? { drop: 1 } : {}), ...(fs === "score" ? { opp: 1 } : fs === "deal" ? { ranked: 1 } : {}) };
-      const r = await DataLayer.search({ ...f, limit: 4 });
-      if (!$("#feed")) return;
-      $("#feed").innerHTML = r.items.length ? r.items.map((l) => UI.card(l)).join("") : `<div class="empty" style="grid-column:1/-1"><h3>فعلاً موردی نیست</h3><p>با دریافت آگهی‌های بیشتر این بخش پر می‌شود.</p></div>`;
-      $("#feedMore").href = "#/s?" + toQuery(f);
-    };
-    $("#feedS").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; fs = b.dataset.s; $$("#feedS button").forEach((x) => x.classList.toggle("is-on", x === b)); drawFeed(); });
-    drawFeed();
-    // انتخاب شهر روی کره، فیلتر شهر جست‌وجو را هم پر می‌کند
-    initLive(st, { onCities: (ids) => { H.cities = ids.slice(); H.provs = []; H.dist = ""; refreshCities(); if (!ids.length) hCity.set(null); else if (ids.length === 1) hCity.set(ids[0]); drawHTags(); },
-      // محله‌های روشن در فهرست زیر نقشه = فیلتر محلهٔ جست‌وجو
-      onDistricts: (names) => { H.dist = names.join(","); H.dq = ""; hDist.set(names.length === 1 ? names[0] : null); } });
-    // راهنمای استان‌ها: یک ردیف با پیمایش افقی؛ دکمهٔ «همه» باز و بسته می‌کند
-    const rail = $("#provList");
-    if (rail) {
-      const sync = () => {
-        const max = rail.scrollWidth - rail.clientWidth, x = Math.abs(rail.scrollLeft);
-        $("#provRail").classList.toggle("can-prev", x > 8);
-        $("#provRail").classList.toggle("can-next", x < max - 8);
-      };
-      rail.addEventListener("scroll", sync, { passive: true });
-      requestAnimationFrame(sync);
-      $("#provRail").addEventListener("click", (e) => {
-        const b = e.target.closest("[data-rail]"); if (!b) return;
-        // راست‌به‌چپ: «بعدی» یعنی رفتن به سمت چپ
-        rail.scrollBy({ left: -(+b.dataset.rail) * (rail.clientWidth * 0.85), behavior: "smooth" });
-      });
-      $("#provAll").addEventListener("click", (e) => {
-        const open = rail.classList.toggle("is-open");
-        $("#provRail").classList.toggle("is-open", open);
-        e.currentTarget.setAttribute("aria-expanded", open);
-        e.currentTarget.textContent = open ? "جمع کردن در یک ردیف" : "نمایش همهٔ استان‌ها";
-        requestAnimationFrame(sync);
-      });
-      if (PROVINCES.length <= 3) $("#provAll").parentElement.hidden = rail.scrollWidth <= rail.clientWidth + 4;
-    }
-    drawSample();
-    if (window.Ribbons) { Ribbons.mount($(".solution")); Ribbons.mount($(".hero"), { count: 3, alpha: 0.35 }); }
-    scrollScenes();
-    bindPlans();
-    drawGlance(st);
-    DataLayer.search({ opp: 1, photo: 1, limit: 16, sort: "score" }).then((r) => {
-      const ok = r.items.filter((l) => !(l.signals && (l.signals.caution || l.signals.fake))).slice(0, 4);
-      if (!ok.length || !$("#showGrid")) return;
-      $("#showcase").hidden = false;
-      $("#showGrid").innerHTML = ok.map((l) => UI.card(l)).join("");
-    });
-  }
   /* کادر زنده: کرهٔ زمین واقعی (WebGL) که به شهرهای انتخابی پرواز می‌کند و سپس نقشهٔ باکیفیت و تعاملی شهرها
      (جابه‌جایی، بزرگ‌نمایی با چرخ موس، پرش بین شهرها) با ستون سه‌بعدی قیمت هر محله؛ در صفحهٔ فرصت‌ها عکس آگهی‌ها هم
      روی نقشه می‌آید. اگر WebGL یا «کاهش حرکت» مانع باشد، برج‌های سه‌بعدی SVG جایگزین می‌شوند. */
@@ -545,11 +233,30 @@ const App = (() => {
   };
   const liveTitle = (names, pre = "قیمت محله‌های ") => pre + (names.length > 3 ? names.slice(0, 3).join("، ") + " و " + fa(names.length - 3) + " شهر دیگر" : names.join("، "));
   // opts: { mode: "home" | "search", sel, onCities(ids) }
+  /* فضای پشت کره: ستاره، هاله و جاروی نور (فقط CSS، زیر بوم کره) */
+  function skySpace(stage) {
+    let stars = "";
+    for (let i = 0; i < 70; i++) {
+      const x = (i * 137.5) % 100, y = (i * 61.8 + i * i * 0.7) % 100, o = 0.25 + ((i * 7) % 10) / 16;
+      stars += `${(x * 4).toFixed(0)}px ${(y * 4).toFixed(0)}px 0 ${i % 9 ? 0 : 0.6}px rgba(255,255,255,${o.toFixed(2)}),`;
+    }
+    stage.insertAdjacentHTML("afterbegin", `<div class="sky-space" aria-hidden="true"><i class="sky-stars" style="box-shadow:${stars.slice(0, -1)}"></i><i class="sky-halo"></i><i class="sky-sweep"></i></div>`);
+  }
   async function initLive(st, opts = {}) {
     if (live && live.globe) { try { live.globe.destroy(); } catch (e) {} }
     live = null;
+    if (initLive.io) { initLive.io.disconnect(); initLive.io = null; }
     if (!$("#sky")) return;
     const mode = opts.mode || "home";
+    // صفحهٔ جست‌وجو: کرهٔ سه‌بعدی (حدود ۴۰۰ کیلوبایت) فقط وقتی نزدیک دید کاربر است دانلود می‌شود
+    if (mode === "search" && !opts.seen && "IntersectionObserver" in window) {
+      const io = initLive.io = new IntersectionObserver((es) => {
+        if (!es.some((e) => e.isIntersecting)) return;
+        io.disconnect(); initLive(st, { ...opts, seen: true });
+      }, { rootMargin: "250px" });
+      io.observe($("#sky"));
+      return;
+    }
     if (!webglOK() || matchMedia("(prefers-reduced-motion: reduce)").matches) { drawSky(st, opts.sel || {}); return; }
     const V = (($('script[src*="assets/js/app.js"]') || {}).src || "").split("?v=")[1] || "";
     // نمایش آنی: تا کرهٔ سه‌بعدی آماده شود، تصویر سبک همان کره (۱۰۲۴ پیکسلی) با چرخش آرام نشان داده می‌شود
@@ -567,6 +274,7 @@ const App = (() => {
         <button type="button" class="sky__back" id="skyBack" hidden>${icon("arrow")} کرهٔ زمین</button>
         <button type="button" class="sky__full" id="skyFull" title="نمایش تمام صفحه" aria-label="نمایش تمام صفحه">${icon("expand")}</button>`;
       stage.classList.add("is-globe");
+      skySpace(stage);
       putPoster();
       skyFullInit();
       const cities = CITIES.filter((c) => (st.cities || {})[c.id]?.n).map((c) => ({ ...c, n: st.cities[c.id].n }));
@@ -930,54 +638,7 @@ const App = (() => {
     stage.addEventListener("pointerleave", () => { hover = null; tip.hidden = true; render(performance.now()); });
   }
 
-  /* بازار در یک نگاه: شهری که بیشترین آگهی معتبر را دارد */
-  async function drawGlance(st) {
-    const top = Object.entries(st.cities || {}).sort((a, b) => b[1].n - a[1].n)[0];
-    if (!top) return;
-    const city = top[0], name = UI.cityOf(city)?.name || "";
-    const { report: R } = await DataLayer.market(city, "sale", "apartment");
-    if (!R || !R.overview.valid || !$("#glance")) return;
-    const o = R.overview, best = R.hotspots[0];
-    $("#glance").innerHTML = `<div class="wrap"><div class="sec-head"><div><span class="kicker">بازار ${esc(name)} در یک نگاه</span><h2>آپارتمان فروشی ${esc(name)}، از ${fa(o.valid)} آگهی معتبر</h2><p>${DataLayer.samples ? "داده نمونه و ساختگی است. " : ""}همهٔ عددها میانه‌اند و هر محله فقط با آگهی‌های خودش حساب شده است.</p></div><a class="btn btn--line" href="#/market?city=${city}">صفحهٔ بازار ${esc(name)}</a></div>
-      <div class="glance">
-        <div><b>${money(o.median_ppm) || "—"}</b><span>میانهٔ قیمت هر متر، تومان</span></div>
-        <div><b>${money(o.median_price) || "—"}</b><span>میانهٔ قیمت کل، تومان</span></div>
-        <div><b>${fa(o.n_districts)}</b><span>محلهٔ دارای دست‌کم ۳ آگهی</span></div>
-        <div><b>${best ? esc(best.name) : "—"}</b><span>${best ? `پرفرصت‌ترین محله، ${fa(best.opportunities)} فرصت` : "هنوز فرصتی ثبت نشده"}</span></div>
-      </div>
-      <div class="funnel funnel--mini">${R.funnel.map((f) => `<div class="funnel__row funnel__row--${f.k}"><span>${esc(f.label)}</span><span class="funnel__track"><i style="width:${Math.max(1, (f.n / Math.max(1, R.funnel[0].n)) * 100)}%"></i></span><b>${fa(f.n)}</b></div>`).join("")}</div></div>`;
-  }
 
-  /* شهر ایزومتریک سه‌بعدی (SVG ساخته‌شده در مرورگر، بدون کتابخانه)؛ یک ساختمان نارنجی = «فرصت» */
-  function heroArt() {
-    const C = Math.cos(Math.PI / 6), S = 0.5, u = 26;
-    const P = (x, y, z) => `${((x - y) * C * u).toFixed(1)},${((x + y) * S * u - z * u).toFixed(1)}`;
-    const box = (x, y, w, d, h, cls) => {
-      const top = [P(x, y, h), P(x + w, y, h), P(x + w, y + d, h), P(x, y + d, h)];
-      const left = [P(x, y + d, h), P(x + w, y + d, h), P(x + w, y + d, 0), P(x, y + d, 0)];
-      const right = [P(x + w, y, h), P(x + w, y + d, h), P(x + w, y + d, 0), P(x + w, y, 0)];
-      let win = "";
-      for (let k = 0.6; k < h - 0.3; k += 0.7) win += `<path d="M${P(x + 0.2, y + d, k)} L${P(x + w - 0.2, y + d, k)}" class="iso__win"/>`;
-      return `<g class="iso__b ${cls || ""}"><path d="M${left.join(" L")}Z" class="iso__l"/><path d="M${right.join(" L")}Z" class="iso__r"/><path d="M${top.join(" L")}Z" class="iso__t"/>${win}</g>`;
-    };
-    const lots = [];
-    let seed = 7; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-    for (let gx = 0; gx < 9; gx++) for (let gy = 0; gy < 4; gy++) {
-      if (rnd() < 0.18) continue;
-      lots.push({ x: gx * 2.2, y: gy * 2.2, w: 1.4 + rnd() * 0.4, d: 1.4 + rnd() * 0.4, h: 0.8 + rnd() * (gy === 0 ? 1.6 : 3.2) });
-    }
-    const dist = (l) => Math.abs(l.x - 11) + Math.abs(l.y - 6.6);
-    const hot = lots.reduce((b, l, k) => (dist(l) < dist(lots[b]) ? k : b), 0);
-    lots[hot].h = 4.6; lots[hot].hot = true;
-    lots.sort((a, b) => (a.x + a.y) - (b.x + b.y));  // ترتیب رسم: دور به نزدیک
-    const body = lots.map((l) => box(l.x, l.y, l.w, l.d, l.h, l.hot ? "iso__b--hot" : "")).join("");
-    const h = lots.find((q) => q.hot), pin = P(h.x + h.w / 2, h.y + h.d / 2, h.h + 0.9).split(",");
-    return `<div class="iso" aria-hidden="true"><div class="iso__floor"></div>
-      <svg class="iso__city" viewBox="-200 -150 820 530" preserveAspectRatio="xMidYMax meet">
-        <ellipse cx="210" cy="300" rx="380" ry="90" class="iso__shadow"/>${body}
-        <g class="iso__pin" transform="translate(${pin[0]} ${pin[1]})"><rect x="-80" y="-44" width="160" height="40" rx="20"/><text x="0" y="-18" text-anchor="middle">فرصت</text><path d="M-6 -4 L0 6 L6 -4Z"/></g>
-      </svg></div>`;
-  }
 
   /* نوار ناوبری با نورافکن: یک قرص نرم زیر گزینه‌ای که نشانگر رویش است می‌لغزد */
   function navSpotlight() {
@@ -1016,7 +677,6 @@ const App = (() => {
   /* عددهای زندهٔ سایت: هر ۵ دقیقه از سرور خوانده می‌شوند (و با برگشتن به برگه)، بدون بارگذاری دوبارهٔ صفحه.
      استان‌ها و شهرهایی که در پنل فعال می‌شوند هم همین‌جا به فهرست سایت اضافه می‌شوند. */
   function liveNumbers() {
-    if (!DataLayer.server) return;
     const pull = async () => {
       if (document.hidden) return;
       try {
@@ -1034,61 +694,6 @@ const App = (() => {
     document.addEventListener("visibilitychange", () => { if (!document.hidden) pull(); });
   }
   /* عمق و سه‌بعدی: کج شدن کارت با نشانگر و نور دنبال‌کننده؛ فقط دستگاه دارای نشانگر و بدون «کاهش حرکت» */
-  /* صحنه‌های وابسته به اسکرول (الهام از سایت‌های سینمایی): صحنهٔ ثابتی که با اسکرول عوض می‌شود،
-     و متنی که واژه به واژه با اسکرول پررنگ می‌شود. با «کاهش حرکت» همه‌چیز ساکن و کامل دیده می‌شود. */
-  function scrollScenes() {
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    $$("[data-scrub]").forEach((el) => {
-      if (el.dataset.scrubbed) return;
-      el.dataset.scrubbed = "1";
-      el.innerHTML = el.textContent.trim().split(/\s+/).map((w) => `<span>${esc(w)}</span>`).join(" ");
-    });
-    if (reduced) { $$(".scene").forEach((p) => p.classList.add("is-static")); return; }
-    if (scrollScenes.bound) { scrollScenes.tick(); return; }
-    scrollScenes.bound = true;
-    let raf = 0;
-    const tick = () => {
-      raf = 0;
-      const vh = innerHeight;
-      $$(".scene").forEach((sec) => {
-        const r = sec.getBoundingClientRect();
-        if (r.bottom < -vh || r.top > vh * 2) return;
-        const p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - vh)));
-        const steps = $$(".scene__step", sec), n = steps.length, k = Math.min(n - 1, Math.floor(p * n));
-        const cl = (x) => Math.min(1, Math.max(0, x));
-        sec.style.setProperty("--p", p.toFixed(4));
-        // نما: طرح خطی خانه، با اسکرول از راست به عکس واقعی تبدیل می‌شود؛ سپس فضای داخلی
-        sec.style.setProperty("--w1", (cl((p - 0.05) / 0.4) * 140).toFixed(1) + "%");
-        sec.style.setProperty("--s1", cl((p - 0.05) / 0.4).toFixed(3));
-        sec.style.setProperty("--s2", cl((p - 0.76) / 0.2).toFixed(3));
-        sec.style.setProperty("--liv", cl((p - 0.68) / 0.08).toFixed(3));
-        sec.style.setProperty("--w2", (cl((p - 0.76) / 0.2) * 140).toFixed(1) + "%");
-        sec.style.setProperty("--logo", (1 - cl((p - 0.07) / 0.13)).toFixed(3));
-        steps.forEach((s, i) => s.classList.toggle("is-on", i === k));
-        $$(".scene__dots i", sec).forEach((d, i) => d.classList.toggle("is-on", i === k));
-      });
-      $$("[data-scrub]").forEach((el) => {
-        const r = el.getBoundingClientRect();
-        if (r.bottom < 0 || r.top > vh) return;
-        const p = Math.min(1, Math.max(0, (vh * 0.85 - r.top) / (vh * 0.55)));
-        const ws = el.children, lit = Math.round(p * ws.length);
-        for (let i = 0; i < ws.length; i++) ws[i].classList.toggle("is-lit", i < lit);
-      });
-    };
-    scrollScenes.tick = tick;
-    // نورافکن نشانگر: زیر نشانگر، عکس واقعی از دل طرح خطی پیدا می‌شود
-    document.addEventListener("pointermove", (e) => {
-      const st = e.target.closest && e.target.closest(".scene__stage");
-      $$(".scene__stage.is-hover").forEach((x) => x !== st && x.classList.remove("is-hover"));
-      if (!st) return;
-      const r = st.getBoundingClientRect();
-      st.style.setProperty("--mx", (e.clientX - r.left).toFixed(0) + "px"); st.style.setProperty("--my", (e.clientY - r.top).toFixed(0) + "px");
-      st.classList.add("is-hover");
-    }, { passive: true });
-    addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(tick); }, { passive: true });
-    addEventListener("resize", () => { if (!raf) raf = requestAnimationFrame(tick); }, { passive: true });
-    tick();
-  }
   function depthFX() {
     if (!matchMedia("(hover: hover) and (pointer: fine)").matches || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let raf = 0, last = null, ev = null;
@@ -1117,61 +722,9 @@ const App = (() => {
     document.addEventListener("pointerleave", () => last && reset(last));
   }
 
-  function provinceColumns(st) {
-    const max = Math.max(1, ...Object.values(st.cities || {}).map((c) => c.n));
-    return PROVINCES.map((p) => {
-      const cs = CITIES.filter((c) => c.province === p.id).map((c) => ({ c, s: (st.cities || {})[c.id] || { n: 0 } })).sort((a, b) => b.s.n - a.s.n);
-      const total = cs.reduce((a, x) => a + x.s.n, 0);
-      return `<div class="prov__col"><h3>${p.name}<small>${fa(total)} آگهی</small></h3>${cs.slice(0, 5).map(({ c, s }) => {
-        const ppm = s.ppm && (s.ppm.apartment || s.ppm.villa);
-        return `<a class="city-row" href="/melk/${c.id}"><b>${c.name}</b><span class="n">${fa(s.n)}</span><small>${c.tags.join("، ")}${ppm ? `، میانه متری ${money(ppm)}` : ""}</small><span class="bar"><i style="width:${Math.max(3, (s.n / max) * 100)}%"></i></span></a>`;
-      }).join("")}${cs.length > 5 ? `<a class="btn btn--ghost btn--sm" href="#/market" style="margin-top:8px">${fa(cs.length - 5)} شهر دیگر</a>` : ""}</div>`;
-    }).join("");
-  }
 
-  function methodTeaser() {
-    return `<section class="section section--ink">
-      <div class="wrap broker">
-        <div>
-          <span class="kicker">روش کار</span>
-          <h2>قیمت منصفانه را از داده می‌سازیم، نه از حدس.</h2>
-          <p>هیچ انسانی آگهی‌ها را دستی امتیاز نمی‌دهد. همه مراحل خودکار و با قاعده‌های ثابت انجام می‌شود و برای هر آگهی دلیل امتیازش را نشان می‌دهیم.</p>
-          <div class="broker__cta"><a class="btn btn--hot btn--lg" href="#/method">جزئیات روش ارزش‌گذاری</a><a class="btn btn--line btn--lg" href="#/account">${FW("خرید اشتراک")}</a></div>
-        </div>
-        <ol class="steps">
-          <li><div><b>گردآوری پیوسته</b><span>آگهی‌های ملک ${fa(CITIES.length)} شهر به‌تدریج و شبانه‌روزی دریافت و تغییر قیمت‌ها ثبت می‌شود.</span></div></li>
-          <li><div><b>پاک‌سازی</b><span>قیمت نمادین، اشتباه صفر، پیش‌فروش، مشارکت، فروش دانگی، آگهی تکراری و قیمت‌های پرت آماری کنار گذاشته می‌شوند.</span></div></li>
-          <li><div><b>قیمت محله برای همین خانه</b><span>میانهٔ قیمت هر متر محله، تعدیل‌شده با سن بنا، طبقه، متراژ، آسانسور، پارکینگ، انباری، سند، دید دریا و ده‌ها ویژگی دیگر؛ هرگز با میانهٔ کل شهر مقایسه نمی‌کنیم.</span></div></li>
-          <li><div><b>حکم، اطمینان و امتیاز</b><span>فرصت طلایی، فرصت مناسب، منصفانه، بالاتر از بازار یا مشکوک؛ کنار هر حکم تعداد آگهی‌های مقایسه و میزان اطمینان آمده است.</span></div></li>
-        </ol>
-      </div>
-    </section>`;
-  }
 
   window.FMJoin = () => (DataLayer.me ? subscribeDialog() : loginDialog(null, "register"));
-  function plansSection() {
-    if (FMFree()) return `<section class="section" id="plans"><div class="wrap"><div class="sec-head"><div><span class="kicker">عضویت</span><h2>🎁 فعلاً همه‌چیز رایگان است</h2>
-      <p>با شمارهٔ موبایل عضو شوید تا همهٔ نتیجه‌ها، قیمت و متراژ دقیق، آگهی‌های مشکوک همراه با دلیل و پیوند مستقیم هر آگهی اصلی برایتان باز شود. هیچ پرداختی لازم نیست.</p></div>
-      ${DataLayer.me ? "" : `<a class="btn btn--hot btn--lg" href="/account.html?register=1" data-free-join>عضویت رایگان</a>`}</div></div></section>`;
-    const plans = cfg.plans || [];
-    const free = cfg.free_results || 10;
-    return `<section class="section" id="plans">
-      <div class="wrap">
-        <div class="sec-head"><div><span class="kicker">اشتراک</span><h2>رایگان یا ${esc(cfg.site.name)} پرو</h2><p>همه می‌توانند حکم قیمت، امتیاز و بازار محله‌ها را ببینند. با اشتراک، همهٔ نتیجه‌ها، آگهی‌های مشکوک همراه با دلیل و پیوند مستقیم هر آگهی اصلی باز می‌شود.${cfg.trial_days ? ` <b>ثبت‌نام با شماره موبایل، ${fa(cfg.trial_days)} روز دسترسی کامل و رایگان می‌دهد.</b>` : ""}</p></div></div>
-        <div class="plans">
-          <div class="plan"><h3>رایگان</h3><b class="plan__price">۰</b><ul class="check-list">
-            <li>${fa(free)} نتیجهٔ اول هر جست‌وجو، بدون ورود</li><li>حکم قیمت، درصد زیر یا بالای قیمت محله و امتیاز</li><li>شناسنامهٔ قیمت و «چرا این قیمت؟»</li><li>صفحهٔ بازار همهٔ شهرها</li><li class="is-off">آگهی‌های مشکوک پنهان‌اند</li><li class="is-off">بدون پیوند مستقیم آگهی اصلی</li>
-          </ul></div>
-          ${plans.length ? plans.map((p, i) => `<div class="plan ${i === plans.length - 1 ? "plan--hot" : ""}"><h3>پرو ${esc(p.name)}</h3><b class="plan__price">${fa(p.price)} <small>تومان / ${fa(p.days)} روز</small></b><ul class="check-list">
-            <li>همهٔ نتیجه‌ها، بدون محدودیت</li><li>آگهی‌های مشکوک، همراه با دلیل مشکوک بودن</li><li>پیوند مستقیم هر آگهی اصلی، نامحدود</li><li>قیمت مورد انتظار دقیق و اثر هر ویژگی</li><li>بدون تمدید خودکار</li>
-          </ul><button class="btn ${i === plans.length - 1 ? "btn--hot" : "btn--ink"} btn--block" data-buy="${p.id}">خرید اشتراک ${esc(p.name)}</button></div>`).join("")
-          : `<div class="plan plan--hot"><h3>پرو</h3><b class="plan__price">به‌زودی</b><p class="muted">تعرفهٔ اشتراک هنوز تعیین نشده است.</p></div>`}
-        </div>
-        ${cfg.owner?.refund_text ? `<p class="small muted" style="margin-top:14px">${esc(cfg.owner.refund_text)}</p>` : ""}
-      </div>
-    </section>`;
-  }
-  function bindPlans() { $$("[data-buy]").forEach((b) => b.addEventListener("click", () => buy(b.dataset.buy))); }
   async function buy(plan, method) {
     if (!DataLayer.me) { loginDialog(() => buy(plan)); return; }
     const methods = cfg.pay_methods || [];
@@ -1192,7 +745,7 @@ const App = (() => {
       if (r.card || r.link) { cardDialog(r); return; }
       if (r.bale) { balePayDialog(r.bale); return; }
       if (!r.activated) { fail(); return; }
-      if (r.activated) { await DataLayer.refreshMe(); updateAccount(); if (r.payment_id) go("#/invoice/" + r.payment_id); else { toast(r.test ? "اشتراک در حالت آزمایشی فعال شد" : "اشتراک فعال شد"); route(); } }
+      if (r.activated) { await DataLayer.refreshMe(); updateAccount(); if (r.payment_id) showInvoice(r.payment_id); else { toast(r.test ? "اشتراک در حالت آزمایشی فعال شد" : "اشتراک فعال شد"); route(); } }
     } catch (err) { if (err.message === "timeout" || /fetch|network|Failed/i.test(err.message)) fail(); else payFail(err.message + " — می‌توانید روش پرداخت دیگری را انتخاب کنید."); }
   }
   function payFail(msg) {
@@ -1235,70 +788,9 @@ const App = (() => {
       if (!$("#payWait") || ++n > 400) { clearInterval(t); return; }
       try {
         const inv = await DataLayer.invoice(b.payment_id);
-        if (inv.status === "paid") { clearInterval(t); $("#dlg").close(); await DataLayer.refreshMe(); updateAccount(); go("#/invoice/" + b.payment_id); }
+        if (inv.status === "paid") { clearInterval(t); $("#dlg").close(); await DataLayer.refreshMe(); updateAccount(); showInvoice(b.payment_id); }
       } catch (e) { /* شبکه */ }
     }, 3000);
-  }
-  /* فاکتور پرداخت: بلافاصله پس از پرداخت، تا خریدار از دریافت پول و فعال شدن اشتراک مطمئن باشد */
-  async function invoicePage(pid) {
-    view().innerHTML = `<section class="section--tight"><div class="wrap"><div class="skeleton" style="height:360px;max-width:560px;margin:auto"></div></div></section>`;
-    if (DataLayer.server) await DataLayer.refreshMe().catch(() => {});
-    updateAccount();
-    let inv;
-    try { inv = await DataLayer.invoice(pid); } catch (err) {
-      view().innerHTML = `<section class="section--tight"><div class="wrap"><div class="empty"><h3>فاکتور پیدا نشد</h3><p>${esc(err.message)}</p><a class="btn btn--ink" href="#/account">حساب کاربری</a></div></div></section>`; return;
-    }
-    const paid = inv.status === "paid", review = inv.status === "review", ok = paid || review;
-    const jd = (t) => (t ? new Date(t * 1000).toLocaleDateString("fa-IR", { year: "numeric", month: "long", day: "numeric" }) : "—");
-    const jt = (t) => (t ? new Date(t * 1000).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" }) : "");
-    const notice = (() => { const bale = (cfg.login_channels || []).concat(cfg.pay_methods || []).some((x) => x.id === "bale" && x.ready); const ch = [cfg.sms_live && "پیامک", bale && "بله"].filter(Boolean); return ch.length ? "رسید با " + ch.join(" و ") + " هم ارسال شد" : "این رسید را چاپ یا ذخیره کنید"; })();
-    // بارکد پایدار از روی شمارهٔ فاکتور
-    let h = 2166136261; for (const ch of "FM-" + inv.id + "-" + (inv.ref || "")) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
-    let x = 0, bars = "";
-    for (let i = 0; i < 46; i++) { h = Math.imul(h ^ (h >>> 13), 2654435761) >>> 0; const w = 1 + (h % 3); if (i % 2 === 0) bars += `<rect x="${x}" y="0" width="${w}" height="40"/>`; x += w + 1; }
-    const status = ok ? (paid ? "پرداخت موفق؛ اشتراک شما فعال است" : "رسید ثبت شد؛ اشتراک شما فعال است") : inv.status === "failed" ? "پرداخت انجام نشد" : "در انتظار پرداخت";
-    view().innerHTML = `<section class="section--tight"><div class="wrap"><div class="rp" id="rp" data-stage="${ok ? "processing" : "idle"}">
-      <div class="rp__printer">
-        <div class="rp__top"><svg class="rp__logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 33c5-3.8 10-3.8 15 0s10 3.8 15 0" stroke="#3aa37c" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M10 25l13-13 13 13" stroke="#ece6da" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="39" cy="10" r="4.2" fill="#e0531f"/></svg><a class="rp__home" href="/">${icon("home", 'width="14"')} خانه</a></div>
-        <div class="rp__panel">
-          <div class="rp__row"><div><b>اشتراک ${esc(inv.plan)}</b><small>${inv.days ? fa(inv.days) + " روز دسترسی کامل" : ""}</small></div><div class="rp__total"><small>مبلغ</small><b>${fa(inv.amount)} <i>تومان</i></b></div></div>
-          <p class="rp__status"><i class="rp__dot"></i><span id="rpStatus">${ok ? "در حال تأیید پرداخت…" : esc(status)}</span></p>
-        </div>
-        <div class="rp__slot"></div>
-      </div>
-      <div class="rp__feed"><article class="rp__paper" aria-label="رسید پرداخت">
-        <svg class="rp__plogo" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 33c5-3.8 10-3.8 15 0s10 3.8 15 0" stroke="#2c6a55" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M10 25l13-13 13 13" stroke="#151614" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="39" cy="10" r="4.2" fill="#e0531f"/></svg>
-        <p class="rp__brand">فرصت ملک<small>forsatmelk.ir</small></p>
-        <hr>
-        <div class="rp__line"><b>اشتراک ${esc(inv.plan)}</b><b>${fa(inv.amount)}</b></div>
-        <div class="rp__line rp__sub"><span>${inv.days ? fa(inv.days) + " روز" : ""}</span><span>تومان</span></div>
-        <hr>
-        <div class="rp__line rp__sum"><b>مبلغ پرداخت‌شده</b><b>${fa(inv.amount)} <small>تومان</small></b></div>
-        <hr>
-        <div class="rp__line"><span>شمارهٔ فاکتور</span><span>FM-${fa(inv.id)}</span></div>
-        <div class="rp__line"><span>روش پرداخت</span><span>${esc(inv.gateway)}</span></div>
-        ${inv.ref ? `<div class="rp__line"><span>کد پیگیری</span><span dir="ltr">${esc(inv.ref)}</span></div>` : ""}
-        <div class="rp__line"><span>تاریخ</span><span>${jd(inv.paid_at || inv.created)} · ${jt(inv.paid_at || inv.created)}</span></div>
-        <div class="rp__line"><span>موبایل</span><span dir="ltr">${esc(inv.phone)}</span></div>
-        ${ok ? `<div class="rp__line rp__until"><span>اعتبار اشتراک تا</span><b>${jd(inv.sub_until)}</b></div>` : ""}
-        <svg class="rp__bar" viewBox="0 0 ${x} 40" preserveAspectRatio="none" aria-hidden="true">${bars}</svg>
-        <p class="rp__thanks">${ok ? "از اعتماد شما سپاسگزاریم" : "این رسید پس از پرداخت معتبر است"}</p>
-      </article></div>
-      <p class="rp__note muted">${ok ? esc(notice) : "اگر مبلغی کم شده و اشتراک فعال نشده، از پشتیبانی پیگیری کنید؛ پرداخت ناموفق معمولاً تا ۷۲ ساعت برمی‌گردد."}</p>
-      <div class="invoice__act"><a class="btn btn--gold btn--lg" href="#/s?sort=score&opp=1">دیدن فرصت‌ها ${icon("arrow")}</a><button class="btn btn--line" onclick="window.print()">چاپ یا ذخیرهٔ رسید</button><button class="btn btn--ghost" id="rpReplay">${icon("arrow")} چاپ دوباره</button><a class="btn btn--ghost" href="#/support?cat=payment">پشتیبانی پرداخت</a></div>
-    </div></div></section>`;
-    // مراحل: تأیید پرداخت ← چاپ رسید ← تکمیل؛ با «کاهش حرکت» همه یک‌جا نمایش داده می‌شود
-    const rp = $("#rp"), st = $("#rpStatus");
-    const run = () => {
-      if (!ok) return;
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) { rp.dataset.stage = "complete"; st.textContent = status; return; }
-      rp.style.setProperty("--H", ($(".rp__paper", rp).offsetHeight || 520) + "px");
-      rp.dataset.stage = "processing"; st.textContent = "در حال تأیید پرداخت…";
-      setTimeout(() => { if (!rp.isConnected) return; rp.dataset.stage = "printing"; st.textContent = "در حال چاپ رسید…"; }, 1100);
-      setTimeout(() => { if (!rp.isConnected) return; rp.dataset.stage = "complete"; st.textContent = status; }, 4300);
-    };
-    run();
-    $("#rpReplay").addEventListener("click", () => { rp.dataset.stage = "idle"; requestAnimationFrame(() => requestAnimationFrame(run)); });
   }
   /* کارت‌به‌کارت: مبلغ یکتا، رسید یا کد پیگیری، فعال‌سازی فوری */
   function cardDialog(r) {
@@ -1330,7 +822,7 @@ const App = (() => {
         const res = await DataLayer.submitReceipt(r.payment_id, $("#rcTrack").value, img);
         $("#dlg").close();
         await DataLayer.refreshMe(); updateAccount();
-        if (res.activated) go("#/invoice/" + r.payment_id);
+        if (res.activated) showInvoice(r.payment_id);
         else { toast("رسید ثبت شد؛ پس از بررسی فعال می‌شود"); route(); }
       } catch (err) { toast(err.message); }
       btn.disabled = false;
@@ -1380,7 +872,7 @@ const App = (() => {
   /* ---------- پشتیبانی ---------- */
   const readFile = (f) => new Promise((ok, no) => { if (!f) return ok(null); if (f.size > 5e6) return no(new Error("حجم فایل زیاد است: حداکثر ۵ مگابایت")); const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(f); });
   async function supportPage(params) {
-    if (DataLayer.server) await DataLayer.refreshMe().catch(() => {});
+    await DataLayer.refreshMe().catch(() => {});
     const me = DataLayer.me;
     const CATS = [["payment", "پرداخت و اشتراک"], ["sms", "پیامک و کد ورود"], ["listing", "آگهی‌ها و قیمت‌ها"], ["other", "سایر"]];
     view().innerHTML = `<section class="section--tight"><div class="wrap support">
@@ -1635,78 +1127,8 @@ const App = (() => {
     $$(".auth__seg button").forEach((b) => b.addEventListener("click", () => show(b.dataset.tab)));
     show(tab === "reset" || tab === "otp" ? tab : tab === "register" ? "register" : "login");
   }
-  /* لینک بازیابی رمز از ایمیل */
-  function resetPage(params) {
-    view().innerHTML = `<section class="section--tight"><div class="wrap" style="max-width:420px"><h1>تعیین رمز تازه</h1>
-      <form class="auth__form" id="rpForm" novalidate>${pwField("rpPw", "رمز تازه", "new-password")}${pwField("rpPw2", "تکرار رمز", "new-password")}${rulesRow()}
-      <p class="auth__err" id="rpErr" role="alert"></p><button class="btn btn--hot auth__go">ثبت رمز و ورود</button></form></div></section>`;
-    bindEyes(view()); const ok = bindRules(view(), "#rpPw", "#rpPw2");
-    $("#rpForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (!ok()) { $("#rpErr").textContent = "رمز باید دست‌کم ۷ نویسه، شامل حرف و عدد و با تکرارش یکسان باشد"; return; }
-      try { await DataLayer.resetToken(params.token, $("#rpPw").value); updateAccount(); toast("رمز تازه ثبت شد و وارد شدید"); go("#/account"); }
-      catch (err) { $("#rpErr").textContent = err.message; }
-    });
-  }
 
   /* ---------- حساب کاربری ---------- */
-  async function accountPage(params) {
-    if (DataLayer.server) await DataLayer.refreshMe().catch(() => {});
-    updateAccount();
-    const me = DataLayer.me;
-    view().innerHTML = `<section class="section--tight"><div class="wrap">
-      ${params.pending ? `<div class="note-ok" id="payPending" aria-live="polite">واریز شما در حال تطبیق خودکار است؛ معمولاً چند ثانیه تا چند دقیقه طول می‌کشد و همین صفحه خودش به‌روز می‌شود. اگر هنوز کارت‌به‌کارت نکرده‌اید، به صفحهٔ پرداخت برگردید و <b>دقیقاً همان مبلغ یکتا</b> را واریز کنید.</div>` : ""}
-      ${params.paid ? `<div class="note-ok">پرداخت موفق بود و اشتراک شما فعال شد.</div>` : params.failed ? `<div class="note-bad">پرداخت تکمیل نشد. اگر مبلغی کسر شده باشد، طبق قوانین درگاه ظرف ۷۲ ساعت بازمی‌گردد.</div>` : ""}
-      <div class="sec-head"><div><span class="kicker">حساب من</span><h2>${me ? "اشتراک و حساب کاربری" : FW("ورود و اشتراک")}</h2></div></div>
-      ${me ? `<div class="account">
-          <div><span class="muted small">شماره موبایل</span><b dir="ltr">${esc(me.phone)}</b></div>
-          <div><span class="muted small">وضعیت اشتراک</span><b class="${me.active ? "ok-text" : ""}">${me.owner ? "دسترسی کامل و دائمی (مدیر)" : me.free ? "دسترسی کامل و رایگان" : me.active ? `${me.trial ? "دورهٔ رایگان" : "فعال"}، ${fa(me.days_left)} روز باقی‌مانده` : "بدون اشتراک فعال"}</b></div>
-          ${me.active && !me.free ? `<div><span class="muted small">پایان اشتراک</span><b>${new Date(me.sub_until * 1000).toLocaleDateString("fa-IR", { dateStyle: "long" })}</b></div>` : ""}
-          ${me.active ? "" : `<button class="btn btn--hot" id="subBtn">فعال‌سازی اشتراک</button>`}
-          <a class="btn btn--line" href="#/support">پشتیبانی و تیکت‌ها</a>
-          <button class="btn btn--line" id="logoutBtn">خروج</button>
-        </div>
-        <form class="tool profile" id="profForm" autocomplete="on">
-          <h3>مشخصات و رمز عبور</h3>
-          ${me.has_password ? "" : `<p class="note-bad small">برای این حساب هنوز رمز عبور تعیین نشده؛ یک رمز بگذارید تا دفعهٔ بعد با شماره و رمز وارد شوید.</p>`}
-          <div class="row2"><label class="field"><span>نام</span><input class="input" name="first_name" value="${esc(me.first_name || "")}"></label>
-          <label class="field"><span>نام خانوادگی</span><input class="input" name="last_name" value="${esc(me.last_name || "")}"></label></div>
-          <div class="row2"><label class="field"><span>نام کاربری انگلیسی (اختیاری)</span><input class="input input--ltr" name="username" value="${esc(me.username || "")}"></label>
-          <label class="field"><span>ایمیل (اختیاری)</span><input class="input input--ltr" type="email" name="email" value="${esc(me.email || "")}"></label></div>
-          <div class="row2">${me.has_password ? `<label class="field"><span>رمز فعلی</span><input class="input input--ltr" type="password" name="password" autocomplete="current-password" placeholder="فقط برای تغییر رمز"></label>` : ""}
-          <label class="field"><span>${me.has_password ? "رمز جدید" : "رمز عبور"}</span><input class="input input--ltr" type="password" name="new_password" autocomplete="new-password" placeholder="دست‌کم ۷ نویسه، حرف و عدد"></label></div>
-          <button class="btn btn--hot" type="submit">ذخیرهٔ مشخصات</button>
-        </form>` : `<div class="empty"><h3>وارد حساب خود شوید</h3><p>با شمارهٔ موبایل و رمز وارد شوید، یا با همین شماره در چند ثانیه ثبت‌نام کنید.</p><button class="btn btn--hot btn--lg" id="loginBtn">ورود یا ثبت‌نام</button><p class="small muted" style="margin-top:12px">کد ورود نمی‌رسد؟ <a href="#/support?cat=sms">تیکت پشتیبانی بفرستید</a>.</p></div>`}
-    </div></section>${plansSection()}`;
-    $("#loginBtn")?.addEventListener("click", () => loginDialog());
-    $("#subBtn")?.addEventListener("click", () => subscribeDialog());
-    // کارت‌به‌کارت خودکار: تا تطبیق واریز، هر ۸ ثانیه (حداکثر ۴۵ دقیقه) وضعیت پرسیده می‌شود
-    if (params.pending && me) {
-      const pid = params.pending, t0 = Date.now();
-      const poll = async () => {
-        if (!$("#payPending")) return;
-        try {
-          const r = await DataLayer.payCheck(pid);
-          if (r.status === "paid") { await DataLayer.refreshMe(); updateAccount(); go("#/invoice/" + pid); return; }
-          if (r.status === "expired") { $("#payPending").className = "note-bad"; $("#payPending").textContent = "مهلت واریز تمام شد و پرداختی تطبیق نشد. اگر مبلغی واریز کرده‌اید، از «پشتیبانی» تیکت بفرستید."; return; }
-          if (r.status === "needs_review") $("#payPending").textContent = "واریز شما رسید ولی مبلغ یا کارت با سفارش کاملاً نخواند و برای بررسی دستی ثبت شد؛ پس از تأیید، اشتراک خودکار فعال می‌شود.";
-        } catch { /* */ }
-        if (Date.now() - t0 < 45 * 60e3) setTimeout(poll, 8000);
-      };
-      setTimeout(poll, 1500);
-    }
-    $("#logoutBtn")?.addEventListener("click", async () => { await DataLayer.logout(); updateAccount(); route(); });
-    $("#profForm")?.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const f = Object.fromEntries(new FormData(e.target).entries());
-      if (!f.new_password) { delete f.new_password; delete f.password; }
-      if (!me.has_password && !f.new_password) { UI.toast("یک رمز عبور برای حساب بگذارید"); return; }
-      const btn = e.target.querySelector("button[type=submit]"); btn.disabled = true;
-      try { await DataLayer.saveProfile(f); UI.toast("مشخصات ذخیره شد"); updateAccount(); accountPage({}); }
-      catch (err) { UI.toast(err.message || "ذخیره نشد"); btn.disabled = false; }
-    });
-    bindPlans();
-  }
 
   /* ---------- ابزارها ---------- */
   function toolsPage() {
@@ -1714,28 +1136,6 @@ const App = (() => {
       <div class="sec-head"><div><span class="kicker">ارزیابی یک ملک</span><h1>پیش از تصمیم، حساب کن</h1><p>ارزش تقریبی ملک را در محلهٔ خودش ببینید، قسط وام را حساب کنید و رهن و اجاره را به هم تبدیل کنید. برای ارزیابی دقیق یک آگهی مشخص، آن را در فرصت‌ها پیدا کنید و شناسنامهٔ قیمتش را ببینید.</p></div></div>
       <div class="tools">${toolsHTML()}</div></div></section>`;
     bindTools();
-  }
-  /* نمونهٔ تحلیل ارزش: بهترین فرصت واقعی همین حالا، با حکم پنج‌سطحی و امتیاز */
-  async function drawSample() {
-    const r = await DataLayer.search({ sort: "score", opp: 1, limit: 1 }).catch(() => ({ items: [] }));
-    const box = $("#sample");
-    if (!box) return;
-    const l = r.items[0];
-    if (!l) { box.innerHTML = `<div class="analysis__empty">با جمع شدن آگهی کافی، نمونهٔ تحلیل یک فرصت واقعی این‌جا نمایش داده می‌شود.</div>`; return; }
-    const v = l.verdict || {}, ask = l.deal === "daily" ? l.price : l.pp;
-    const fair = !v.approx && v.fair ? v.fair : null;
-    const sc = Math.max(0, Math.min(100, Math.round(l.score || 0)));
-    const a = Math.PI * (1 - sc / 100), nx = 100 + 78 * Math.cos(a), ny = 100 - 78 * Math.sin(a);
-    box.innerHTML = `<div class="analysis__head"><span class="kicker">نمونهٔ تحلیل، از دادهٔ همین امروز</span><b>${esc(UI.tt(l.title))}</b><small>${esc([l.city_name || UI.cityOf(l.city_key)?.name, l.district].filter(Boolean).join("، "))}</small></div>
-      <div class="analysis__rows">
-        <div><span>قیمت پیشنهادی</span><b>${ask ? money(ask) + " تومان" : "—"}</b></div>
-        <div><span>ارزش تخمینی بازار</span><b>${fair ? money(fair) + " تومان" : `<em class="blur">۰۰ میلیارد</em> <small>${FW("با اشتراک")}</small>`}</b></div>
-        <div><span>نتیجه</span><b>${UI.labelPill(v)} <small class="analysis__gap">${UI.gapText(v)}</small></b></div>
-      </div>
-      <div class="analysis__score"><svg viewBox="0 0 200 116" aria-hidden="true"><defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#bf3a2b"/><stop offset=".35" stop-color="#c97a1f"/><stop offset=".55" stop-color="#b9b29a"/><stop offset=".8" stop-color="#3ccf8e"/><stop offset="1" stop-color="#d4b46a"/></linearGradient></defs>
-        <path d="M22 100a78 78 0 01156 0" fill="none" stroke="url(#gg)" stroke-width="12" stroke-linecap="round"/><line x1="100" y1="100" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="100" r="6" fill="currentColor"/></svg>
-        <div><b>${fa(sc)}</b><span>امتیاز فرصت از ۱۰۰</span></div></div>
-      <a class="btn btn--line btn--block" href="#/ad/${encodeURIComponent(l.id)}">دیدن شناسنامهٔ کامل قیمت ${icon("arrow")}</a>`;
   }
   function toolsHTML() {
     return `
@@ -1794,22 +1194,18 @@ const App = (() => {
       if (!row || row.n < 5) { $("#vOut").innerHTML = `<span>در ${esc(dist)} هنوز ${row ? "فقط " + fa(row.n) + " آگهی معتبر" : "آگهی معتبری"} از این نوع هست؛ برای تخمین قابل اتکا دست‌کم ۵ آگهی هم‌محله لازم است.</span>`; return; }
       if (!area) { $("#vOut").innerHTML = "<span>متراژ را وارد کن.</span>"; return; }
       // روی سرور: همان مدل ارزش‌گذاری سایت (قیمت پایهٔ محله × اثر سن بنا، طبقه، آسانسور، پارکینگ، انباری و …)
-      if (DataLayer.server) {
-        const id = ++estReq;
-        try {
-          const apt = !$("#vExtra").hidden;
-          const qs = new URLSearchParams({ city, district: dist, kind: $("#vKind").value, area, year: year || "", floor: apt && $("#vFloor").value.trim() ? num($("#vFloor").value) : "", elevator: apt ? $("#vElev").value : "", parking: apt ? $("#vPark").value : "", warehouse: apt ? $("#vWare").value : "" });
-          const r = await (await fetch("api/estimate?" + qs)).json();
-          if (id !== estReq || !$("#vOut")) return;
-          if (r.error) throw new Error(r.error);
-          const lo = row.p25 / row.median, hi = row.p75 / row.median;
-          $("#vOut").innerHTML = `<b>حدود ${money(r.total)} تومان</b><span>متری ${money(r.ppm)}؛ بازهٔ معمول ${money(r.total * lo)} تا ${money(r.total * hi)}. قیمت پایهٔ ${esc(dist)} برای خانهٔ میانگین: متری ${money(r.base_ppm)} از ${fa(r.n)} آگهی معتبر.</span>
-            ${r.effects.length ? `<ul class="est-fx">${r.effects.map(([lab, p]) => `<li><span>${esc(lab)}</span><b class="${p >= 0 ? "up" : "down"}">${p >= 0 ? "+" : "−"}${fa(Math.abs(Math.round(p * 1000) / 10))}٪</b></li>`).join("")}</ul>` : ""}
-            <span class="small muted">${r.method === "model" ? `اثر هر ویژگی از مدل آماری آگهی‌های همین منطقه برآورد شده (${fa(r.model.n)} آگهی).` : "برای این شهر هنوز دادهٔ کافی برای مدل آماری نیست؛ اثر ویژگی‌ها با ضریب‌های تقریبی عرف بازار حساب شده."} قیمت آگهی‌ها پیشنهادی است، نه معامله‌شده.</span>`;
-          return;
-        } catch (err) { if (id !== estReq) return; /* داده نیست: روش ساده */ }
-      }
-      $("#vOut").innerHTML = `<b>حدود ${money(row.median * area)} تومان</b><span>بازهٔ معمول ${money(row.p25 * area)} تا ${money(row.p75 * area)}، میانهٔ هر متر در ${esc(dist)} ${money(row.median)} از ${fa(row.n)} آگهی معتبر، به نرخ امروز${DataLayer.samples ? " (داده نمونه)" : ""}</span>${year ? `<span class="small">سن بنا در این بازه لحاظ نشده؛ برای اثر دقیق سال ساخت، آگهی‌های همین محله را در <a href="#/market?city=${city}">صفحهٔ بازار</a> ببین.</span>` : ""}`;
+      const id = ++estReq;
+      try {
+        const apt = !$("#vExtra").hidden;
+        const qs = new URLSearchParams({ city, district: dist, kind: $("#vKind").value, area, year: year || "", floor: apt && $("#vFloor").value.trim() ? num($("#vFloor").value) : "", elevator: apt ? $("#vElev").value : "", parking: apt ? $("#vPark").value : "", warehouse: apt ? $("#vWare").value : "" });
+        const r = await (await fetch("api/estimate?" + qs)).json();
+        if (id !== estReq || !$("#vOut")) return;
+        if (r.error) throw new Error(r.error);
+        const lo = row.p25 / row.median, hi = row.p75 / row.median;
+        $("#vOut").innerHTML = `<b>حدود ${money(r.total)} تومان</b><span>متری ${money(r.ppm)}؛ بازهٔ معمول ${money(r.total * lo)} تا ${money(r.total * hi)}. قیمت پایهٔ ${esc(dist)} برای خانهٔ میانگین: متری ${money(r.base_ppm)} از ${fa(r.n)} آگهی معتبر.</span>
+          ${r.effects.length ? `<ul class="est-fx">${r.effects.map(([lab, p]) => `<li><span>${esc(lab)}</span><b class="${p >= 0 ? "up" : "down"}">${p >= 0 ? "+" : "−"}${fa(Math.abs(Math.round(p * 1000) / 10))}٪</b></li>`).join("")}</ul>` : ""}
+          <span class="small muted">${r.method === "model" ? `اثر هر ویژگی از مدل آماری آگهی‌های همین منطقه برآورد شده (${fa(r.model.n)} آگهی).` : "برای این شهر هنوز دادهٔ کافی برای مدل آماری نیست؛ اثر ویژگی‌ها با ضریب‌های تقریبی عرف بازار حساب شده."} قیمت آگهی‌ها پیشنهادی است، نه معامله‌شده.</span>`;
+      } catch (err) { if (id === estReq && $("#vOut")) $("#vOut").innerHTML = `<span>${esc(err.message || "محاسبه نشد")}؛ دوباره امتحان کنید.</span>`; }
     };
     fillDists().then(val);
     const loan = () => {
@@ -2018,7 +1414,7 @@ const App = (() => {
       $("#dropChip").addEventListener("click", () => set({ drop: F.drop ? "" : 1 }));
       $("#ownerChip").addEventListener("click", () => set({ owner: F.owner ? "" : 1 }));
       $("#susChip").addEventListener("click", () => {
-        if (!active()) { toast(FW("نمایش آگهی‌های مشکوک فقط برای مشترکان است")); if (FMFree()) return subscribeDialog(); return go("#/account"); }
+        if (!active()) { toast(FW("نمایش آگهی‌های مشکوک فقط برای مشترکان است")); if (FMFree()) return subscribeDialog(); return goAccount(); }
         set({ sus: F.sus ? "" : 1 });
       });
       $$(".dd").forEach((d) => {
@@ -2167,7 +1563,7 @@ const App = (() => {
       const cityChanged = params.city !== F.city || params.deal !== F.deal || params.province !== F.province;
       F = { ...params };
       page = +F.page || 0; delete F.page;
-      if (cityChanged) await loadDistricts();
+      if (cityChanged) await loadDistricts().catch(() => {});   // فهرست محله نرسید: خود جست‌وجو معطل نمی‌ماند
       dropdowns(); activeTags(); applyView();
       liveSync(cityChanged);
       const sorts = [
@@ -2186,7 +1582,10 @@ const App = (() => {
       $("#grid").innerHTML = Array.from({ length: 6 }, () => '<div class="skeleton"></div>').join("");
       const id = ++reqId;
       const { pick, focus, dcity, ...Q } = F;
-      const [r, picked] = await Promise.all([DataLayer.search({ ...Q, limit: PER, offset: page * PER, points: 1 }), pick ? DataLayer.get(pick).catch(() => null) : null]);
+      let r, picked;
+      try {
+        [r, picked] = await Promise.all([DataLayer.search({ ...Q, limit: PER, offset: page * PER, points: 1 }), pick ? DataLayer.get(pick).catch(() => null) : null]);
+      } catch (e) { if (id === reqId) netFail($("#grid"), () => update({ ...F, page }), e); return; }
       if (id !== reqId || !$("#grid")) return;
       focusBox(picked);
       if (picked) r.items = r.items.filter((l) => l.id !== picked.id);
@@ -2665,7 +2064,7 @@ const App = (() => {
       }, DataLayer.me, () => subscribeDialog());
     };
     $("#topShareBtn")?.addEventListener("click", handleShare);
-    const paywall = () => (DataLayer.me ? go("#/account") : loginDialog(() => go("#/account")));
+    const paywall = () => (DataLayer.me ? goAccount() : loginDialog(goAccount));
     $("#divarBtn")?.addEventListener("click", paywall);
     $("#divarBtnM")?.addEventListener("click", paywall);
   }
@@ -3003,7 +2402,7 @@ const App = (() => {
       : `<b class="amen__pct">${a.premium >= 0 ? "+" : "−"}${pct(a.premium)}</b><p>درون یک محله، ${a.name} هر متر را حدود ${pct(a.premium)} ${a.premium >= 0 ? "گران‌تر" : "ارزان‌تر"} می‌کند؛ در ${fa(a.higher)} از ${fa(a.districts)} محله گران‌تر است.${a.share != null ? ` ${pct(a.share)} آگهی‌ها ${a.name} دارند.` : ""}</p>`;
     $("#mBody").innerHTML = `
       <header class="mkt-hero">
-        <span class="kicker">بازار ${KG[kind]} ${esc(cname)}${DataLayer.samples ? "، داده نمونه و ساختگی" : ""}</span>
+        <span class="kicker">بازار ${KG[kind]} ${esc(cname)}</span>
         <h1>${rentWord}هر متر ${KG[kind]} در ${esc(cname)}، میانه <span class="hl">${mln(o.median_ppm)}</span> میلیون تومان${o.spread && o.n_districts >= 2 ? `؛ محله‌ها تا <span class="hl">${fa(+o.spread.toFixed(1))}</span> برابر فرق دارند` : ""}</h1>
         <p class="lead">قیمت هر متر، بودجه، خواب، سن بنا و محله‌به‌محله؛ همه از آگهی‌های معتبر ${UI.dealName(deal)} ${KG[kind]} ${esc(cname)} در سایت‌های آگهی. روی هر ردیف بزن تا همان آگهی‌ها را ببینی.</p>
         <div class="mkt-kpis">
@@ -3144,10 +2543,8 @@ const App = (() => {
         btn.disabled = true;
         try {
           let msg = "گزارش شما ثبت شد";
-          if (DataLayer.server) {
-            const r = await DataLayer.flag(id, reason);
-            msg = r.message || msg;
-          }
+          const r = await DataLayer.flag(id, reason);
+          msg = r.message || msg;
           $("#dlg").close();
           toast(msg);
         } catch (err) {
@@ -3274,7 +2671,7 @@ const App = (() => {
       if (it === "greet") { say("درود! کدام شهر و چه نوع ملکی؟ بودجه را هم بگو."); return; }
       if (it === "method") { say(`امتیاز از فاصله قیمت آگهی تا قیمت منصفانه محله (با درنظرگرفتن سن بنا، طبقه، متراژ، آسانسور، پارکینگ، سند و ویژگی‌های دیگر)، اطمینان برآورد، کیفیت آگهی و تحولات قیمت ساخته می‌شود. <a href="#/method">توضیح کامل روش</a>`); return; }
       if (it === "plans" && FMFree()) { say(`🎁 فعلاً همهٔ امکانات برای اعضا رایگان است. <a href="/account.html?register=1" data-free-join>عضویت رایگان</a>`); return; }
-      if (it === "plans") { const p = cfg.plans || []; say(p.length ? `اشتراک‌ها: ${p.map((x) => `${esc(x.name)} ${fa(x.price)} تومان`).join("، ")}. با اشتراک، پیوند مستقیم آگهی اصلی و جزئیات کامل ارزش‌گذاری باز می‌شود. <a href="#/account">خرید اشتراک</a>` : "تعرفه اشتراک به‌زودی اعلام می‌شود."); return; }
+      if (it === "plans") { const p = cfg.plans || []; say(p.length ? `اشتراک‌ها: ${p.map((x) => `${esc(x.name)} ${fa(x.price)} تومان`).join("، ")}. با اشتراک، پیوند مستقیم آگهی اصلی و جزئیات کامل ارزش‌گذاری باز می‌شود. <a href="/account.html">خرید اشتراک</a>` : "تعرفه اشتراک به‌زودی اعلام می‌شود."); return; }
       if (it === "loan") {
         const m = NLP.parseQuery(v).filters.max || 1e9, yr = +(NLP.normalize(v).match(/(\d+)\s*سال/) || [])[1] || 5;
         const r = 0.23 / 12, n = yr * 12, pay = (m * r) / (1 - Math.pow(1 + r, -n));
@@ -3289,7 +2686,7 @@ const App = (() => {
         const kind = (filters.kinds || "apartment").split(",")[0];
         const r = await DataLayer.search({ deal: "sale", city: filters.city, kinds: kind, limit: 60, ranked: 1 });
         const p = r.items.map((l) => l.fair_ppm).filter(Boolean);
-        say(p.length >= 3 ? `میانه قیمت منصفانه هر متر ${UI.kindName(kind)} در ${UI.cityOf(filters.city).name}، از ${fa(p.length)} آگهی: <b>${money(median(p))} تومان</b>${DataLayer.samples ? " (داده نمونه است)" : ""}. <a href="#/market?city=${filters.city}">جدول محله‌ها</a>` : `آگهی فروش کافی برای ${UI.kindName(kind)} در ${UI.cityOf(filters.city).name} نداریم (${fa(p.length)} مورد).`);
+        say(p.length >= 3 ? `میانه قیمت منصفانه هر متر ${UI.kindName(kind)} در ${UI.cityOf(filters.city).name}، از ${fa(p.length)} آگهی: <b>${money(median(p))} تومان</b>. <a href="#/market?city=${filters.city}">جدول محله‌ها</a>` : `آگهی فروش کافی برای ${UI.kindName(kind)} در ${UI.cityOf(filters.city).name} نداریم (${fa(p.length)} مورد).`);
         return;
       }
       if (!tags.length) { say("متوجه نشدم. نام شهر، نوع ملک و بودجه را بنویس."); return; }
@@ -3371,10 +2768,10 @@ const App = (() => {
   }
 
   function bindGlobal() {
-    // دکمهٔ حساب: پیش از ورود به صفحهٔ حساب می‌رود؛ پس از ورود منوی حساب را باز می‌کند
+    // دکمهٔ حساب: مثل بقیهٔ صفحه‌ها، پیش از ورود پنجرهٔ ورود و پس از آن منوی حساب
     const ab = $("#accountBtn");
     ab.setAttribute("aria-haspopup", "menu"); ab.setAttribute("aria-expanded", "false");
-    ab.addEventListener("click", (e) => { if (!DataLayer.me) return; e.preventDefault(); acctMenu(); });
+    ab.addEventListener("click", (e) => { e.preventDefault(); if (DataLayer.me) acctMenu(); else loginDialog(); });
     addEventListener("keydown", (e) => { if (e.key === "Escape") closeAcctMenu(); });
     addEventListener("hashchange", closeAcctMenu);
     addEventListener("resize", closeAcctMenu);
@@ -3473,73 +2870,3 @@ const App = (() => {
   return { get favs() { return state.favs; }, get compare() { return state.compare; } };
 })();
 
-function renderPriceSpectrumGauge(data) {
-  /*
-    data شامل: price_per_sqm (این آگهی)، fair_sqm (منصفانه)، median_sqm (میانه محله)،
-    min_sqm (کف محله)، max_sqm (سقف محله) و state ('opportunity' | 'balanced' | 'overpriced')
-  */
-  const min = data.min_sqm || (data.median_sqm * 0.65);
-  const max = data.max_sqm || (data.median_sqm * 1.35);
-  const current = data.price_per_sqm || 48;
-  const fair = data.fair_sqm || 50.8;
-  const median = data.median_sqm || 68.6;
-
-  // محاسبه درصد موقعیت روی محور (بین ۵٪ تا ۹۵٪)
-  const range = Math.max(1, max - min);
-  const currentPct = Math.min(95, Math.max(5, ((current - min) / range) * 100));
-  const fairPct = Math.min(95, Math.max(5, ((fair - min) / range) * 100));
-  const medianPct = Math.min(95, Math.max(5, ((median - min) / range) * 100));
-
-  // رنگ و پیام نشانگر بر اساس وضعیت ملک
-  let badgeColor = 'bg-emerald-600 text-white';
-  let badgeTitle = 'زیر قیمت منصفانه';
-  if (data.state === 'balanced') {
-    badgeColor = 'bg-blue-600 text-white';
-    badgeTitle = 'قیمت منصفانه عرف';
-  } else if (data.state === 'overpriced') {
-    badgeColor = 'bg-rose-600 text-white';
-    badgeTitle = 'بالاتر از ارزش واقعی';
-  } else if (data.state === 'opportunity_defective') {
-    badgeColor = 'bg-sky-600 text-white';
-    badgeTitle = 'مناسب با کسر امکانات';
-  }
-
-  return `
-    <div class="spectrum-gauge-box p-4 rounded-xl bg-slate-900/90 border border-slate-800 text-right my-3" dir="rtl">
-      <div class="flex items-center justify-between text-xs mb-3">
-        <span class="font-bold text-slate-200">طیف ارزش برآوردی در مقایسه با محله</span>
-        <span class="px-2 py-0.5 rounded text-[11px] font-bold ${badgeColor}">
-          ${badgeTitle}
-        </span>
-      </div>
-
-      <!-- نوار طیف ۳ رنگ استاندارد -->
-      <div class="relative w-full h-3 rounded-full bg-slate-800 overflow-visible my-5">
-        <div class="absolute inset-0 rounded-full bg-gradient-to-l from-rose-500 via-sky-500 to-emerald-500 opacity-80"></div>
-
-        <!-- نشانگر آگهی فعلی -->
-        <div class="absolute top-1/2 -translate-y-1/2 flex flex-col items-center z-20 pointer-events-none" style="right: ${currentPct}%;">
-          <div class="w-4 h-4 rounded-full bg-white border-2 border-slate-950 shadow-md"></div>
-          <span class="absolute -top-6 whitespace-nowrap text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-950 text-white border border-slate-700 shadow">
-            این آگهی: ${current} م
-          </span>
-        </div>
-
-        <!-- نشانگر ارزش عادلانه کارشناسی همین ملک -->
-        <div class="absolute top-1/2 -translate-y-1/2 flex flex-col items-center z-10 opacity-75" style="right: ${fairPct}%;">
-          <div class="w-2 h-5 bg-sky-300 rounded-sm"></div>
-          <span class="absolute -bottom-5 whitespace-nowrap text-[9px] text-sky-300">
-            برآورد: ${fair} م
-          </span>
-        </div>
-      </div>
-
-      <!-- برچسب‌های راهنما در زیر نوار -->
-      <div class="flex justify-between items-center text-[10px] text-slate-400 font-mono pt-3 border-t border-slate-800/80">
-        <span>کف محله: ${Math.round(min)} م</span>
-        <span>میانه فول: ${Math.round(median)} م</span>
-        <span>سقف محله: ${Math.round(max)} م</span>
-      </div>
-    </div>
-  `;
-}
