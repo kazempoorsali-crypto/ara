@@ -118,7 +118,7 @@ def _faq(items):
 def _listing_rows(store, where, args, limit=12):
     q = store.q(f"""SELECT id, title, district, city_key, kind, deal, pp, price, area, label, discount, score, image FROM listings
                     WHERE status='active' AND hidden=0 AND vertical='estate' AND COALESCE(excluded,0)=0 AND {where}
-                    ORDER BY (label IN ('gold','good')) DESC, score DESC LIMIT ?""", (*args, limit))
+                    ORDER BY score DESC LIMIT ?""", (*args, limit))
     out = []
     for r in q:
         d = dict(r)
@@ -147,8 +147,9 @@ def _updated(store):
 
 
 def _counts(store):
-    return {r["city_key"]: r["n"] for r in store.q("""SELECT city_key, COUNT(*) n FROM listings WHERE status='active' AND hidden=0
-                                                     AND vertical='estate' GROUP BY city_key""")}
+    import sitepage
+    return sitepage.cached("city-counts", 300, lambda: {r["city_key"]: r["n"] for r in store.q(
+        "SELECT city_key, COUNT(*) n FROM listings WHERE status='active' AND hidden=0 AND vertical='estate' GROUP BY city_key")})
 
 
 # ---------------------------------------------------------------- data paragraphs (فقط از دادهٔ واقعی)

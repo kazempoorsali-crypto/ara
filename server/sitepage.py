@@ -137,6 +137,54 @@ def cached(key, ttl, fn):
         return val
 
 
+# نتیجه‌های سنگین که روی دیسک هم می‌مانند تا پس از هر راه‌اندازی دوباره (به‌روزرسانی خودکار) نخستین بازدیدکننده
+# منتظر محاسبهٔ کل بازار نماند: نسخهٔ قبلی فوراً داده می‌شود و در پس‌زمینه تازه می‌شود.
+SNAP_KEYS = ("stats", "common", "top", "top-sub", "top-ids", "regions-js", "arts-home", "seo-home|", "city-counts", "live-prov", "drops|", "sitemap|")
+SNAP_MAX_AGE = 3 * 86400
+
+
+def _snap_tag() -> str:
+    """اگر کد سازندهٔ این داده‌ها عوض شود، شکل داده هم ممکن است عوض شده باشد: عکس قبلی کنار گذاشته می‌شود."""
+    import hashlib
+    from pathlib import Path
+    here = Path(__file__).resolve().parent
+    return hashlib.md5(b"".join((here / f).read_bytes() for f in ("sitepage.py", "store.py", "seo.py"))).hexdigest()
+
+
+def snapshot_save(path) -> bool:
+    import os
+    import pickle
+    data = {k: v for k, v in list(_CACHE.items()) if k.startswith(SNAP_KEYS)}
+    if not data:
+        return False
+    tmp = str(path) + ".tmp"
+    with open(tmp, "wb") as f:
+        pickle.dump({"tag": _snap_tag(), "data": data}, f, protocol=4)
+    os.replace(tmp, path)
+    return True
+
+
+def snapshot_load(path) -> int:
+    """فایل را فقط خود همین برنامه در پوشهٔ دادهٔ خصوصی‌اش می‌نویسد. خراب یا کهنه بودن آن بی‌خطر است: کش سرد می‌ماند."""
+    import pickle
+    try:
+        with open(path, "rb") as f:
+            s = pickle.load(f)
+        if s.get("tag") != _snap_tag():
+            return 0
+        now, n = time.time(), 0
+        for k, (at, val) in s["data"].items():
+            if now - at < SNAP_MAX_AGE and k not in _CACHE:
+                _CACHE[k] = (min(at, now - 3600), val)   # کهنه حساب می‌شود: همین حالا نمایش، در پس‌زمینه تازه
+                n += 1
+        return n
+    except FileNotFoundError:
+        return 0
+    except Exception as e:  # noqa: BLE001
+        print(f"[snapshot] خوانده نشد: {e}", flush=True)
+        return 0
+
+
 def invalidate(prefix):
     """پاک کردن کلیدهای کش با این پیشوند (پس از تغییر تنظیمات در پنل)."""
     for k in [k for k in _CACHE if k.startswith(prefix)]:
@@ -145,11 +193,11 @@ def invalidate(prefix):
 
 def stats(store):
     """آمار کل آگهی‌ها (پرهزینه: تجمیع کل جدول)؛ مشترک بین صفحهٔ اول، محله‌ها، /api/stats و متن راهنماها."""
-    return cached("stats", 60, store.stats)
+    return cached("stats", 120, store.stats)
 
 
 def common(app):
-    return cached("common", 60, lambda: _common(app))
+    return cached("common", 120, lambda: _common(app))
 
 
 def _common(app):
@@ -182,7 +230,7 @@ def _top(handler, user=None):
 
 def top_ids(app):
     """شناسهٔ فرصت‌های ویترین به همان ترتیب (برای نمونه‌های رایگان؛ بدون گذر از دروازهٔ اشتراک)."""
-    return cached("top-ids", 60, lambda: [x["id"] for x in top_raw(app)])
+    return cached("top-ids", 120, lambda: [x["id"] for x in top_raw(app)])
 
 
 def top_raw(app):
@@ -247,7 +295,7 @@ def regions_js(app):
              "d": [[d["name"], d["ppm"], d["n"], d["p25"], d["p75"]] for d in c["districts"]]} for c in p["cities"]]} for p in regs]
         body = ("window.FM_REGIONS=" + json.dumps(compact, ensure_ascii=False, separators=(",", ":")) + ";").encode()
         return hashlib.md5(body).hexdigest()[:10], body
-    return cached("regions-js", 60, build)
+    return cached("regions-js", 120, build)
 
 
 def ticker_html(app) -> str:
@@ -275,9 +323,9 @@ def boot(handler, page, qs):
         data["me"] = u
     if page in ("home", "sky"):
         if u and u.get("active"):   # فهرست مشترکان برای همهٔ مشترکان یکی است
-            props = cached("top-sub", 60, lambda: _top(handler, u))
+            props = cached("top-sub", 120, lambda: _top(handler, u))
         else:
-            props = cached("top", 60, lambda: _top(handler))
+            props = cached("top", 120, lambda: _top(handler))
         # ویترین فقط چند عکس و خلاصهٔ توضیح لازم دارد؛ متن کامل در صفحهٔ خود آگهی است (حجم HTML صفحهٔ اول کم شود)
         data["properties"] = [{**x, "description": (x.get("description") or "")[:240], "images": (x.get("images") or [])[:5]} for x in props]
         # تعداد نمونه‌های باز ویترین (از تنظیمات پرداخت) برای بنر شفافیت بازه‌ها

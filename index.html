@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="fa" dir="rtl" data-theme="dark">
 <head>
   <meta charset="utf-8" />
@@ -33,7 +33,17 @@
       document.documentElement.setAttribute("data-theme", t);
     })();
   </script>
-  <link rel="preload" href="/assets/fonts/Vazirmatn-Variable.woff2" as="font" type="font/woff2" crossorigin />
+  <script>
+    // عکس بخش اول، همان لحظهٔ اول و فقط برای تم و اندازهٔ همین صفحه
+    (function () {
+      var d = document.documentElement.getAttribute("data-theme") === "light" ? "day" : "night";
+      var m = matchMedia("(max-width: 760px)").matches ? "-m" : "";
+      var l = document.createElement("link");
+      l.rel = "preload"; l.as = "image"; l.type = "image/webp"; l.href = "/assets/img/hero/" + d + m + ".webp";
+      document.head.appendChild(l);
+    })();
+  </script>
+  <link rel="preload" href="/assets/fonts/Vazirmatn-fa.woff2" as="font" type="font/woff2" crossorigin />
   <!-- پیش‌واکشی هوشمند (Speculation Rules): فقط prefetch و فقط با قصد قطعی کاربر (فشردن پیوند)؛ بدون prerender
        تا هر بازدید صفحه بار اضافه روی سرور نسازد -->
   <script type="speculationrules">
@@ -45,44 +55,9 @@
   </script>
   <link rel="stylesheet" href="/assets/site/css/main.css?v=1792938785" />
   <link rel="stylesheet" href="/assets/site/css/account.css?v=1792938785" />
-  <link rel="stylesheet" href="/assets/site/css/share.css?v=1792938785" />
+  <link rel="stylesheet" href="/assets/site/css/share.css?v=1792938785" media="print" onload="this.media='all'" />
 </head>
 <body data-page="home">
-
-  <!-- ══════════ Intro: طلوع خورشید و ساخته‌شدن ساختمان ══════════ -->
-  <div class="intro" id="intro" aria-hidden="true">
-    <div class="intro__stage">
-    <div class="intro__sun-track"><div class="intro__sun" data-intro-sun></div></div>
-    <svg class="intro__build" viewBox="0 0 320 340" fill="none" aria-hidden="true">
-      <!-- بدنه و سقف هم‌رنگ زمینه: خورشید پشت خانه بالا می‌آید و فقط بالای سقف پیداست -->
-      <path class="ib-bg" d="M30 150 160 70l130 80h-20v160H50V150z"/>
-      <g class="ib-strokes" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-        <path class="ib-s" data-s="roof" d="M30 150 160 70l130 80"/>
-        <path class="ib-s" data-s="body" d="M50 150v160h220V150"/>
-        <path class="ib-s" data-s="win1" d="M74 180h42v32h-42zM139 180h42v32h-42zM204 180h42v32h-42z"/>
-        <path class="ib-s" data-s="win2" d="M74 232h42v32h-42zM139 232h42v32h-42zM204 232h42v32h-42z"/>
-        <path class="ib-s" data-s="win3" d="M139 284h42v26h-42z"/>
-      </g>
-      <g class="ib-fill">
-        <rect class="ib-f" data-f="f3" x="50" y="150" width="220" height="52" rx="3"/>
-        <rect class="ib-f" data-f="f2" x="50" y="206" width="220" height="52" rx="3"/>
-        <rect class="ib-f" data-f="f1" x="50" y="258" width="220" height="52" rx="3"/>
-      </g>
-    </svg>
-    </div>
-    <div class="intro__brand" data-intro-brand>
-      <span class="intro__word">فرصت ملک</span>
-      <small>ارزش واقعی ملک، محله به محله</small>
-    </div>
-    <div class="intro__bar"><i id="introBar"></i></div>
-    <small class="intro__wait">در حال بارگذاری…</small>
-    <button class="intro__skip" id="introSkip" type="button">رد کردن</button>
-  </div>
-
-  <!-- بازگشت به ابتدا -->
-  <button class="totop" id="toTop" type="button" aria-label="بازگشت به ابتدای صفحه" hidden>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
-  </button>
 
   <div class="scroll-progress" aria-hidden="true"><i id="scrollBar"></i></div>
 
@@ -125,10 +100,10 @@
     <div class="menu__grid" data-lenis-prevent>
       <div class="menu__visual" aria-hidden="true">
         <div class="menu__imgs-track" data-menu-track>
-          <figure class="menu__img is-1"><img data-src="/assets/img/cards/idea-1.jpeg" alt="" decoding="async"></figure>
+          <figure class="menu__img is-1"><img data-src="/assets/img/cards/idea-1.webp" alt="" decoding="async"></figure>
           <figure class="menu__img is-2"><img data-src="/assets/img/scene/living-1280.webp" alt="" decoding="async"></figure>
-          <figure class="menu__img is-3"><img data-src="/assets/img/cards/penthouse-view.jpg" alt="" decoding="async"></figure>
-          <figure class="menu__img is-4"><img data-src="/assets/img/cards/forest-house.jpg" alt="" decoding="async"></figure>
+          <figure class="menu__img is-3"><img data-src="/assets/img/cards/penthouse-view.webp" alt="" decoding="async"></figure>
+          <figure class="menu__img is-4"><img data-src="/assets/img/cards/forest-house.webp" alt="" decoding="async"></figure>
         </div>
       </div>
       <div class="menu__links-w">
@@ -162,58 +137,8 @@
     <!-- ══════════ Hero ══════════ -->
     <section class="hero" id="hero" data-hero>
       <div class="hero__stage" data-hero-stage>
-        <div class="hero__topo" aria-hidden="true">
-          <svg class="topo-lines" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
-            <g fill="none" stroke="currentColor" stroke-width="1" opacity=".5">
-              <path d="M-60 700c180-90 340 40 520-30s300-150 520-90 340 120 520 60"/>
-              <path d="M-60 750c190-100 350 30 530-40s300-140 520-80 340 110 520 50"/>
-              <path d="M-60 800c200-110 360 20 540-50s300-130 520-70 340 100 520 40"/>
-              <path d="M-60 850c210-120 370 10 550-60s300-120 520-60 340 90 520 30"/>
-              <path d="M-60 650c170-80 330 50 510-20s300-160 520-100 340 130 520 70"/>
-              <path d="M-60 600c160-70 320 60 500-10s300-170 520-110 340 140 520 80"/>
-            </g>
-          </svg>
-          <div class="blob blob--a"></div>
-          <div class="blob blob--b"></div>
-          <div class="blob blob--c"></div>
-          <div class="hero__spark" aria-hidden="true"></div>
-        </div>
-
-        <div class="hero__stars" aria-hidden="true"><i style="left:4%;top:6%;--s:2px;--d:0s"></i><i style="left:18%;top:4%;--s:3px;--d:1.2s"></i><i style="left:27%;top:12%;--s:2px;--d:2.4s"></i><i style="left:33%;top:5%;--s:2px;--d:0.6s"></i><i style="left:6%;top:30%;--s:2px;--d:1.8s"></i><i style="left:22%;top:26%;--s:3px;--d:3s"></i><i style="left:36%;top:22%;--s:2px;--d:0.3s"></i><i style="left:30%;top:36%;--s:2px;--d:2.1s"></i><i style="left:12%;top:44%;--s:2px;--d:1.5s"></i><i style="left:41%;top:10%;--s:2px;--d:2.7s"></i><i style="left:2%;top:18%;--s:2px;--d:0.9s"></i><i style="left:25%;top:47%;--s:2px;--d:3.3s"></i><i style="left:44%;top:30%;--s:3px;--d:1.1s"></i><i style="left:15%;top:16%;--s:2px;--d:2.2s"></i></div>
-        <div class="hero__sun" data-hero-sun aria-hidden="true"><span class="hero__float"><span class="hero__float-y"><i class="hero__sun-core"></i></span></span></div>
-        <div class="hero__cloud hero__cloud--a" data-cloud aria-hidden="true"></div>
-        <div class="hero__cloud hero__cloud--b" data-cloud aria-hidden="true"></div>
-
-        <div class="hero__skyline hero__skyline--far" data-sky-far aria-hidden="true">
-          <div class="hero__float"><svg viewBox="0 0 1440 320" preserveAspectRatio="none">
-            <defs>
-              <linearGradient id="skyFarG" x1="0" y1="0" x2="0" y2="1">
-                <stop class="sky-far-a" offset="0"/>
-                <stop class="sky-far-b" offset="1"/>
-              </linearGradient>
-            </defs>
-            <path fill="url(#skyFarG)" d="M0 320V230H0V65h13v-18h26v18h13H52V130h40V230h10H102V130h13v-18h26v18h13H154V170h34H188V170h52H240V100h15v-18h30v18h15V190h10H310V115h46H356V80h34H390V150h33v-26h4v26h33H460V115h24v-26h4v26h24H512V100h17v-18h36v18h17V210h10H592V115h15v-18h30v18h15V230h10H662V100h60H722V100h10v-18h20v18h10V210h10H772V80h60V190h10H842V115h24v-26h4v26h24H894V65h8v-18h18v18h8H928V80h11v-18h24v18h11V230h6H980V115h8v-18h18v18h8V190h6H1020V115h46H1066V130h40H1106V130h11v-18h24v18h11V190h10H1162V150h15v-42h4v42h15H1196V170h60V210h10H1266V115h21v-26h4v26h21V230h6H1318V65h34V190h10H1362V100h60H1422V100h15v-42h4v42h15V190h10V320Z"/>
-          </svg></div>
-        </div>
-        <div class="hero__skyline hero__skyline--near" data-sky-near aria-hidden="true">
-          <div class="hero__float"><svg viewBox="0 0 1440 300" preserveAspectRatio="none">
-            <defs>
-              <linearGradient id="skyNearG" x1="0" y1="0" x2="0" y2="1">
-                <stop class="sky-near-a" offset="0"/>
-                <stop class="sky-near-b" offset="1"/>
-              </linearGradient>
-            </defs>
-            <path fill="url(#skyNearG)" d="M-10 300V192L42 170L94 192V300ZM108 300V166h14V132h60V166h14V300ZM210 300V100L254 78L298 100V300ZM312 300V122h18V96h82V122h18V300ZM430 300V96h118V300ZM548 300V154L614 132L680 154V300ZM680 300V88h22V62h88V88h22V300ZM812 300V84L878 62L944 84V300ZM952 300V132h88V300ZM1054 300V62h96V300ZM1158 300V170h118V300ZM1284 300V130h18V96h60V130h18V300ZM1388 300V130h14V96h68V130h14V300Z"/>
-            <g fill="url(#skyNearG)"><rect x="487" y="66" width="2" height="30"/><rect x="1097" y="50" width="16" height="12" rx="2"/><rect x="1181" y="140" width="2" height="30"/></g>
-            <g class="sky-edge"><rect x="-10" y="192" width="6" height="108"/><rect x="108" y="166" width="6" height="134"/><rect x="210" y="100" width="6" height="200"/><rect x="312" y="122" width="6" height="178"/><rect x="430" y="96" width="6" height="204"/><rect x="548" y="154" width="6" height="146"/><rect x="680" y="88" width="6" height="212"/><rect x="812" y="84" width="6" height="216"/><rect x="952" y="132" width="6" height="168"/><rect x="1054" y="62" width="6" height="238"/><rect x="1158" y="170" width="6" height="130"/><rect x="1284" y="130" width="6" height="170"/><rect x="1388" y="130" width="6" height="170"/></g>
-            <g class="win-lights"><rect x="14" y="208" width="11" height="14" rx="1.5"/><rect x="36" y="286" width="11" height="14" rx="1.5"/><rect x="157" y="182" width="11" height="14" rx="1.5"/><rect x="135" y="208" width="11" height="14" rx="1.5"/><rect x="157" y="234" width="11" height="14" rx="1.5"/><rect x="135" y="260" width="11" height="14" rx="1.5"/><rect x="157" y="260" width="11" height="14" rx="1.5"/><rect x="135" y="286" width="11" height="14" rx="1.5"/><rect x="259" y="116" width="11" height="14" rx="1.5"/><rect x="259" y="142" width="11" height="14" rx="1.5"/><rect x="259" y="194" width="11" height="14" rx="1.5"/><rect x="259" y="246" width="11" height="14" rx="1.5"/><rect x="237" y="272" width="11" height="14" rx="1.5"/><rect x="259" y="272" width="11" height="14" rx="1.5"/><rect x="376" y="164" width="11" height="14" rx="1.5"/><rect x="354" y="190" width="11" height="14" rx="1.5"/><rect x="376" y="216" width="11" height="14" rx="1.5"/><rect x="398" y="268" width="11" height="14" rx="1.5"/><rect x="450" y="112" width="11" height="14" rx="1.5"/><rect x="472" y="112" width="11" height="14" rx="1.5"/><rect x="472" y="138" width="11" height="14" rx="1.5"/><rect x="494" y="138" width="11" height="14" rx="1.5"/><rect x="516" y="138" width="11" height="14" rx="1.5"/><rect x="450" y="164" width="11" height="14" rx="1.5"/><rect x="472" y="164" width="11" height="14" rx="1.5"/><rect x="494" y="190" width="11" height="14" rx="1.5"/><rect x="516" y="190" width="11" height="14" rx="1.5"/><rect x="450" y="242" width="11" height="14" rx="1.5"/><rect x="472" y="268" width="11" height="14" rx="1.5"/><rect x="597" y="170" width="11" height="14" rx="1.5"/><rect x="619" y="170" width="11" height="14" rx="1.5"/><rect x="575" y="196" width="11" height="14" rx="1.5"/><rect x="641" y="196" width="11" height="14" rx="1.5"/><rect x="597" y="222" width="11" height="14" rx="1.5"/><rect x="619" y="222" width="11" height="14" rx="1.5"/><rect x="641" y="222" width="11" height="14" rx="1.5"/><rect x="575" y="248" width="11" height="14" rx="1.5"/><rect x="597" y="248" width="11" height="14" rx="1.5"/><rect x="619" y="248" width="11" height="14" rx="1.5"/><rect x="641" y="248" width="11" height="14" rx="1.5"/><rect x="597" y="274" width="11" height="14" rx="1.5"/><rect x="619" y="274" width="11" height="14" rx="1.5"/><rect x="641" y="274" width="11" height="14" rx="1.5"/><rect x="729" y="104" width="11" height="14" rx="1.5"/><rect x="751" y="130" width="11" height="14" rx="1.5"/><rect x="707" y="156" width="11" height="14" rx="1.5"/><rect x="773" y="156" width="11" height="14" rx="1.5"/><rect x="729" y="208" width="11" height="14" rx="1.5"/><rect x="839" y="100" width="11" height="14" rx="1.5"/><rect x="905" y="100" width="11" height="14" rx="1.5"/><rect x="839" y="126" width="11" height="14" rx="1.5"/><rect x="839" y="152" width="11" height="14" rx="1.5"/><rect x="883" y="204" width="11" height="14" rx="1.5"/><rect x="861" y="256" width="11" height="14" rx="1.5"/><rect x="883" y="256" width="11" height="14" rx="1.5"/><rect x="839" y="282" width="11" height="14" rx="1.5"/><rect x="979" y="148" width="11" height="14" rx="1.5"/><rect x="1001" y="148" width="11" height="14" rx="1.5"/><rect x="979" y="226" width="11" height="14" rx="1.5"/><rect x="1074" y="78" width="11" height="14" rx="1.5"/><rect x="1074" y="130" width="11" height="14" rx="1.5"/><rect x="1118" y="156" width="11" height="14" rx="1.5"/><rect x="1096" y="208" width="11" height="14" rx="1.5"/><rect x="1118" y="208" width="11" height="14" rx="1.5"/><rect x="1118" y="234" width="11" height="14" rx="1.5"/><rect x="1118" y="260" width="11" height="14" rx="1.5"/><rect x="1074" y="286" width="11" height="14" rx="1.5"/><rect x="1178" y="186" width="11" height="14" rx="1.5"/><rect x="1200" y="212" width="11" height="14" rx="1.5"/><rect x="1178" y="238" width="11" height="14" rx="1.5"/><rect x="1200" y="264" width="11" height="14" rx="1.5"/><rect x="1244" y="264" width="11" height="14" rx="1.5"/><rect x="1304" y="146" width="11" height="14" rx="1.5"/><rect x="1326" y="172" width="11" height="14" rx="1.5"/><rect x="1304" y="198" width="11" height="14" rx="1.5"/><rect x="1326" y="198" width="11" height="14" rx="1.5"/><rect x="1304" y="224" width="11" height="14" rx="1.5"/><rect x="1326" y="224" width="11" height="14" rx="1.5"/><rect x="1304" y="276" width="11" height="14" rx="1.5"/><rect x="1326" y="276" width="11" height="14" rx="1.5"/><rect x="1348" y="276" width="11" height="14" rx="1.5"/><rect x="1430" y="146" width="11" height="14" rx="1.5"/><rect x="1452" y="146" width="11" height="14" rx="1.5"/><rect x="1408" y="172" width="11" height="14" rx="1.5"/><rect x="1452" y="198" width="11" height="14" rx="1.5"/><rect x="1408" y="250" width="11" height="14" rx="1.5"/><rect x="1430" y="250" width="11" height="14" rx="1.5"/><rect x="1408" y="276" width="11" height="14" rx="1.5"/></g>
-          </svg></div>
-        </div>
-
-        <!-- اسکن هولوگرافیک شهر -->
-        <div class="hero__holo" aria-hidden="true">
-          <div class="hero__grid-floor"></div>
-        </div>
+        <!-- عکس شهر: شب و روز همان قاب؛ فقط عکس تم فعال دانلود می‌شود (WebP، اندازهٔ جدا برای گوشی و رایانه) -->
+        <div class="hero__photo" data-hero-photo aria-hidden="true"></div>
 
         <div class="hero__scrim" aria-hidden="true"></div>
 
@@ -409,8 +334,8 @@
         <div class="est__res" id="qeResult" hidden aria-live="polite"></div>
       </div>
     </section>
-    <script src="/assets/site/js/price-sheet.js" defer></script>
-    <script src="/assets/site/js/estimator.js" defer></script>
+    <script type="text/lazy" src="/assets/site/js/price-sheet.js"></script>
+    <script type="text/lazy" src="/assets/site/js/estimator.js"></script>
 
 
     <!-- ══════════ ۳) ویدیوی معرفی (پیوند از پنل مدیریت) ══════════ -->
@@ -559,11 +484,36 @@
   <script src="/assets/site/js/data.js?v=1792938785" defer></script>
   <script src="/assets/site/js/alerts.js?v=1792938785" defer></script>
   <script src="/assets/site/js/share-kit.js?v=1792938785" defer></script>
-  <script src="/assets/site/js/poster.js?v=1792938785" defer></script>
+  <script type="text/lazy" src="/assets/site/js/poster.js?v=1792938785"></script>
   <script src="/assets/site/js/app.js?v=1792938785" defer></script>
   <script src="/assets/site/js/gallery.js?v=1792938785" defer></script>
-  <script src="/assets/site/js/assistant.js?v=1792938785" defer></script>
+  <script type="text/lazy" src="/assets/site/js/assistant.js?v=1792938785"></script>
   <script src="/assets/site/js/account.js?v=1792938785" defer></script>
+  <script>
+    // ابزارهای درون برگه (دستیار، ماشین‌حساب، پوستر) پس از بازشدن کامل صفحه یا با نخستین لمس کاربر بار می‌شوند
+    (function () {
+      var done = false, ready = false, wait = null;
+      function go() {
+        if (done) return; done = true;
+        var list = document.querySelectorAll('script[type="text/lazy"]'), left = list.length;
+        function one() { if (--left) return; ready = true; if (wait) { var w = wait; wait = null; w.click(); } }
+        list.forEach(function (o) {
+          var n = document.createElement("script"); n.src = o.getAttribute("src"); n.async = false; n.onload = n.onerror = one; document.body.appendChild(n);
+        });
+      }
+      // لمس زودهنگام این دکمه‌ها گم نمی‌شود: پس از آماده‌شدن ابزار، همان کلیک دوباره اجرا می‌شود
+      document.addEventListener("click", function (e) {
+        if (ready) return;
+        var el = e.target.closest && e.target.closest("#chatFab, #assistantOpen, #quickEstForm button");
+        if (el) { e.preventDefault(); e.stopPropagation(); wait = el; if (window.FM && FM.api) go(); }
+      }, true);
+      function idle() { window.requestIdleCallback ? requestIdleCallback(go, { timeout: 1500 }) : setTimeout(go, 200); }
+      if (document.readyState === "complete") idle(); else addEventListener("load", idle);
+      document.addEventListener("DOMContentLoaded", function () {
+        ["pointerdown", "keydown", "touchstart"].forEach(function (ev) { addEventListener(ev, go, { once: true, passive: true }); });
+      });
+    })();
+  </script>
 </body>
 </html>
 

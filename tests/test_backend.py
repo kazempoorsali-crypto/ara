@@ -207,8 +207,10 @@ def run(mode):
         sm = "".join(raw(f"/sitemap-{k}.xml")[1] for k in ("pages", "places", "ads"))
         check("sitemap-ads.xml" in idx and "/melk/rasht</loc>" in sm and "/ad/" in sm and "Sitemap:" in raw("/robots.txt")[1], f"[{mode}] نقشهٔ سایت و robots.txt")
         hs0, hh0 = raw("/")
-        vs = re.findall(r'assets/(?:site/)?(?:css|js)/[a-z]+\.(?:css|js)\?v=([^"]+)"', hh0)
-        check(len(vs) >= 6 and len(set(vs)) == 1 and not vs[0].startswith("20261009"), f"[{mode}] همهٔ فایل‌های css و js با نسخهٔ واقعی (شکستن کش): {sorted(set(vs))}")
+        import hashlib
+        vs = re.findall(r'(assets/(?:site/)?(?:css|js)/[a-z-]+\.(?:css|js))\?v=([^"]+)"', hh0)
+        root = Path(__file__).resolve().parent.parent
+        check(len(vs) >= 6 and all(v == hashlib.md5((root / f).read_bytes()).hexdigest()[:10] for f, v in vs), f"[{mode}] همهٔ فایل‌های css و js با نسخهٔ واقعی (شکستن کش): {sorted(set(vs))}")
         cs, ch = raw("/melk/rasht")
         check(cs == 200 and "<title>قیمت روز ملک در رشت" in ch and 'rel="canonical"' in ch and 'src="/assets/js/app.js' in ch and "/ad/" in ch, f"[{mode}] صفحهٔ سئوی شهر رشت")
         aid = sm.split("/ad/")[1].split("<")[0]

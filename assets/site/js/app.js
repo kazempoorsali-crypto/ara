@@ -313,70 +313,10 @@
   /* ---------- Hero: Idle Loop + Mouse-follow چندلایه ---------- */
   function initHero() {
     if (!FM.isHome) return;
-    var sun = document.querySelector("[data-hero-sun]");
-    var far = document.querySelector("[data-sky-far]");
-    var near = document.querySelector("[data-sky-near]");
-    var eyebrow = document.querySelector("[data-hero-eyebrow]");
-    var sub = document.querySelector("[data-hero-sub]");
-    var lead = document.querySelector("[data-hero-lead]");
-    var cta = document.querySelector("[data-hero-cta]");
     var stats = document.querySelector("[data-hero-stats]");
-    var hint = document.querySelector("[data-hero-hint]");
     var stage = document.querySelector("[data-hero-stage]");
-    var underline = document.querySelector(".hero__underline");
-
-    /* تقسیم کلمه‌ای حفظ‌کنندهٔ em */
-    function wordSplit(el) {
-      var spans = [];
-      Array.prototype.slice.call(el.childNodes).forEach(function (node) {
-        var words = node.textContent.trim().split(/\s+/).filter(Boolean);
-        words.forEach(function (w) {
-          var s = document.createElement("span");
-          s.className = "w";
-          if (node.nodeType === 1) {
-            var inner = node.cloneNode(false);
-            inner.textContent = w; s.appendChild(inner);
-          } else s.textContent = w;
-          el.appendChild(s);
-          spans.push(s);
-        });
-      });
-      el.textContent = "";
-      spans.forEach(function (s) { el.appendChild(s); el.appendChild(document.createTextNode(" ")); });
-      return spans;
-    }
-    var w1 = wordSplit(document.querySelector("[data-hero-words]"));
-    var w2 = wordSplit(document.querySelector("[data-hero-words2]"));
-
-    gsap.set([w1, w2].flat(), { y: "120%" });
-    gsap.set([eyebrow, lead, sub, cta, stats, hint], { autoAlpha: 0, y: 26 });
-    gsap.set(far, { yPercent: 40 });
-    gsap.set(near, { yPercent: 60 });
-    gsap.set(sun, { yPercent: 60, scale: 0.8 });
-
-    FM.playHero = function () {
-      /* حالت LITE: اعمال مستقیم وضعیت نهایی بدون تایم‌لاین خالی */
-      if (LITE) {
-        gsap.set([sun, far, near], { yPercent: 0, scale: 1 });
-        gsap.set([w1, w2].flat(), { y: "0%" });
-        gsap.set([eyebrow, lead, sub, cta, stats, hint], { autoAlpha: 1, y: 0 });
-        if (underline) gsap.set(underline, { strokeDashoffset: 0 });
-        return;
-      }
-      var tl = gsap.timeline({ defaults: { ease: "power3.out" } });
-      tl.to(sun, { yPercent: 0, scale: 1, duration: 1.6 }, 0)
-        .to(far, { yPercent: 0, duration: 1.5 }, 0.15)
-        .to(near, { yPercent: 0, duration: 1.5 }, 0.25)
-        .to(eyebrow, { autoAlpha: 1, y: 0, duration: 0.7 }, 0.5)
-        .to(w1, { y: "0%", duration: 0.85, stagger: 0.06 }, 0.65)
-        .to(w2, { y: "0%", duration: 0.85, stagger: 0.05 }, 0.85)
-        .fromTo(underline, { drawSVG: "0%", strokeDasharray: 260, strokeDashoffset: 260 }, { strokeDashoffset: 0, duration: 0.9, ease: "power2.inOut" }, 1.15)
-        .to(lead, { autoAlpha: 1, y: 0, duration: 0.8, ease: "power3.out" }, 1.1)
-        .to(sub, { autoAlpha: 1, y: 0, duration: 0.7 }, 1.3)
-        .to(cta, { autoAlpha: 1, y: 0, duration: 0.7 }, 1.35)
-        .to(stats, { autoAlpha: 1, y: 0, duration: 0.7 }, 1.5)
-        .to(hint, { autoAlpha: 1, y: 0, duration: 0.6 }, 1.65);
-    };
+    var photo = document.querySelector("[data-hero-photo]");
+    /* متن و دکمه‌ها از نخستین نقاشی صفحه پیدا هستند؛ هیچ اسکریپتی آن‌ها را پنهان نمی‌کند تا دوباره ظاهر کند */
 
     /* شمارنده‌ها — در LITE هم باید مقدار نهایی دیده شود */
     document.querySelectorAll("[data-count]").forEach(function (el) {
@@ -396,17 +336,6 @@
 
     if (LITE) return;
 
-    /* هر حرکت جای خودش را دارد تا با هم درگیر نشوند (پرش ساختمان‌ها از همین بود):
-       ورود = yPercent لایه، اسکرول = y لایه، ماوس = x لایه، شناوری دائمی = انیمیشن CSS روی .hero__float (روی کارت گرافیک؛ با شلوغی صفحه نمی‌ایستد) */
-    twinkleLayers(near);
-    var fx = [[far, 2.7], [near, 4.5]].map(function (f) {
-      return [gsap.quickTo(f[0], "x", { duration: 1, ease: "power3" }), f[1]];
-    });
-    stage.addEventListener("pointermove", function (e) {
-      if (e.pointerType === "touch") return;
-      var mx = (e.clientX / innerWidth - 0.5) * 2;
-      fx.forEach(function (f) { f[0](mx * f[1]); });
-    });
     /* بیرون از دید: همهٔ انیمیشن‌های دائمی بخش اول می‌ایستند تا اسکرول بقیهٔ صفحه سبک باشد */
     if ("IntersectionObserver" in window) {
       new IntersectionObserver(function (es) { stage.classList.toggle("is-off", !es[es.length - 1].isIntersecting); }).observe(stage);
@@ -431,7 +360,7 @@
       var mobile = matchMedia("(max-width: 760px)").matches;
       /* گوشی: کارت‌های کوچک‌تر و چندتایی هم‌زمان (مثل رایانه)، در جاهایی که روی دکمهٔ دستیار نیفتند */
       var SLOTS = mobile ? [{ r: 30, b: 0, lane: 1 }, { r: 72, b: 0, lane: 2 }]
-        : [{ r: 60, b: 30 }, { r: 80, b: 40 }, { r: 66, b: 46 }, { r: 86, b: 27 }];
+        : [{ r: 76, b: 30 }, { r: 84, b: 40 }, { r: 75, b: 47 }, { r: 86, b: 24 }];
       if (mobile) spots.classList.add("is-mini");
       var slotIdx = 0, propIdx = 0, paused = false, live = [];
       /* بدون لگ: فقط وقتی بخش اول دیده می‌شود و کاربر بالای صفحه است؛ هم‌زمان حداکثر یک کارت */
@@ -460,150 +389,49 @@
         a.style.bottom = slot.b + "%";
         a.innerHTML = '<span class="hspot__img"><img src="' + FM.esc(FM.thumb(p.img, 360)) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src=FM.NOIMG"></span>' +
           '<span class="hspot__txt">' + FM.badge(p) + '<b>' + FM.esc(p.title) + '</b><small>' + FM.esc(p.diffText || p.tag) + '</small></span>' +
-          '<span class="hspot__score">' + FM.fa(p.score) + '</span><i class="hspot__beam" aria-hidden="true"></i>';
+          '<span class="hspot__score">' + FM.fa(p.score) + '</span>';
         spots.appendChild(a);
         live.push(a);
-        /* کارت از پنجرهٔ روشن یکی از خانه‌ها بیرون می‌آید: پنجره چشمک می‌زند، پرتو از همان پنجره بالا می‌رود
-           و کارت از نقطهٔ پنجره بزرگ می‌شود؛ هنگام رفتن هم به همان پنجره برمی‌گردد */
         var sr = stage.getBoundingClientRect(), w = a.offsetWidth, h = a.offsetHeight;
-        var cx = sr.width * (1 - slot.r / 100), cardY = sr.bottom - sr.height * slot.b / 100;
-        var btnB = 0;
+        var cx = sr.width * (1 - slot.r / 100), cardY = sr.bottom - sr.height * slot.b / 100, btnB = 0;
+        var minL = 8, maxR = sr.width - 8;
         if (slot.lane) {
-          /* گوشی: کارت در فاصلهٔ میان دکمه‌ها و ساختمان‌ها می‌نشیند تا پرتو تا پنجره دیده شود */
-          var winT = sr.bottom;
+          /* گوشی: کارت زیر دکمه‌ها، روی عکس */
           heroBtns.forEach(function (b) { var r = b.getBoundingClientRect(); if (r.height) btnB = Math.max(btnB, r.bottom); });
-          if (!winBox) measureWins();
-          winBox.forEach(function (b) { var t = b.top - window.scrollY; if (b.w && t < winT) winT = t; });
-          cardY = Math.max(btnB + 8 + h, Math.min(winT - 26, btnB + 8 + h + 40));
-          a.style.bottom = Math.round(sr.bottom - cardY) + "px";
+          cardY = Math.max(btnB + 8 + h, Math.min(sr.bottom - 26, btnB + 8 + h + 40));
+          if (slot.lane === 1) minL = sr.width / 2 + 4; else maxR = sr.width / 2 - 4;
         }
-        var win = pickWindow(sr, cx, cardY);
-        var wx = win ? win.x - sr.left : cx;
-        var maxR = sr.width - 8;
-        if (mobile && heroHint) { var hr = heroHint.getBoundingClientRect(); if (hr.width) maxR = Math.min(maxR, hr.left - sr.left - 8); }   // نوشتهٔ عمودی «اسکرول کنید» آزاد بماند
-        var minL = 8, mid = (8 + maxR) / 2;                    // وسطِ فضای آزاد (بدون نوشتهٔ «اسکرول کنید»)
-        if (slot.lane === 1) minL = mid + 4;                  // نیمهٔ راست
-        if (slot.lane === 2) maxR = mid - 4;                  // نیمهٔ چپ
-        var left = Math.min(Math.max(wx - w / 2, minL), maxR - w);
+        var left = Math.min(Math.max(cx - w / 2, minL), maxR - w);
         if (slot.lane === 1 && left < minL) {
           /* گوشی باریک: دو کارت کنار هم جا نمی‌شوند؛ کارت راست یک ردیف بالاتر، وگرنه این نوبت نمایش داده نمی‌شود */
           cardY -= h + 8;
           if (cardY - h < btnB + 6) { a.remove(); live = live.filter(function (x) { return x !== a; }); return; }
-          a.style.bottom = Math.round(sr.bottom - cardY) + "px";
-          win = pickWindow(sr, cx, cardY);
-          wx = win ? win.x - sr.left : cx;
-          left = Math.min(Math.max(wx - w / 2, 8), maxR - w);
+          left = Math.min(Math.max(cx - w / 2, 8), maxR - w);
         }
+        a.style.bottom = Math.round(sr.bottom - cardY) + "px";
         a.style.left = left + "px";
-        a.style.setProperty("--bx", Math.round(wx - left) + "px");
-        var beamH = Math.round(win ? Math.min(340, Math.max(14, win.y - cardY)) : mobile ? 18 : 46);
-        a.style.setProperty("--beam", beamH + "px");
-        /* نقطهٔ شروع پرواز: مرکز کارت روی همان پنجره */
-        a.style.setProperty("--fx", Math.round(wx - left - w / 2) + "px");
-        a.style.setProperty("--fy", Math.round(beamH + h / 2) + "px");
-        if (win) { win.el.classList.add("is-calling"); a._wx = win.x; }
-        setTimeout(function () { a.classList.add("is-on"); }, win ? 420 : 30);
+        a.style.setProperty("--fx", "0px");
+        a.style.setProperty("--fy", "26px");
+        setTimeout(function () { a.classList.add("is-on"); }, 30);
         setTimeout(function () {
           a.classList.remove("is-on"); a.classList.add("is-out");
-          setTimeout(function () { if (win) win.el.classList.remove("is-calling"); a.remove(); live = live.filter(function (x) { return x !== a; }); }, 700);
+          setTimeout(function () { a.remove(); live = live.filter(function (x) { return x !== a; }); }, 700);
         }, mobile ? 5000 : 5600);
       };
-      /* نزدیک‌ترین پنجرهٔ پیدای زیر کارت (چند گزینهٔ نزدیک، یکی تصادفی) */
-      var winEls = Array.prototype.slice.call(document.querySelectorAll("[data-hero] svg:not(.win-tw) .win-lights rect"));
-      var winBox = null;   // مختصات پنجره‌ها نسبت به سند؛ یک بار و در resize (نه در هر نوبت تایمر)
-      var measureWins = function () {
-        var sy = window.scrollY, sx = window.scrollX;
-        winBox = winEls.map(function (el) { var r = el.getBoundingClientRect(); return { el: el, w: r.width, x: r.left + sx + r.width / 2, y: r.top + sy + r.height / 2, top: r.top + sy }; });
-      };
-      var mt = null;
-      addEventListener("resize", function () { clearTimeout(mt); mt = setTimeout(measureWins, 250); }, { passive: true });
       var heroBtns = Array.prototype.slice.call(document.querySelectorAll("[data-hero] .hero__content .btn"));
-      var heroHint = document.querySelector("[data-hero-hint]");
-      var pickWindow = function (sr, cx, cardY) {
-        var cand = [];
-        var fab = document.getElementById("chatFab"), fabR = fab && fab.offsetParent ? fab.getBoundingClientRect() : null;
-        var busyX = live.filter(function (a) { return !a.classList.contains("is-out") && a._wx != null; }).map(function (a) { return a._wx; });
-        if (!winBox) measureWins();
-        for (var i = 0; i < winBox.length; i++) {
-          var el = winBox[i].el;
-          if (el.classList.contains("is-calling")) continue;
-          if (!winBox[i].w) continue;
-          var x = winBox[i].x - window.scrollX, y = winBox[i].y - window.scrollY;
-          if (mobile && x > sr.right - 60) continue;
-          if (fabR && x > fabR.left - 8 && x < fabR.right + 8 && y > fabR.top - 30) continue;   // پرتو پشت دکمهٔ دستیار نرود
-          if (busyX.some(function (bx) { return Math.abs(bx - x) < (mobile ? 40 : 70); })) continue;   // پرتوها روی هم نیفتند
-          if (y < cardY + 12 || y > Math.min(sr.bottom, innerHeight) - 4) continue;
-          var d = Math.abs(x - sr.left - cx);
-          if (d < (mobile ? 70 : 120)) cand.push({ el: el, x: x, y: y, d: d });
-        }
-        if (!cand.length) return null;
-        cand.sort(function (a, b) { return a.d - b.d; });
-        return cand[Math.floor(Math.random() * Math.min(3, cand.length))];
-      };
       spots.addEventListener("pointerenter", function () { paused = true; });
       spots.addEventListener("pointerleave", function () { paused = false; });
       setTimeout(function () { spawn(); setTimeout(spawn, 900); }, LITE ? 300 : 2400);
       setInterval(spawn, mobile ? 1900 : 2600);
     }
-    var beam = document.querySelector("[data-beam]");
-    var tags = document.querySelectorAll(".hero__tag");
-    if (beam && tags.length) {
-      /* مکان افقی برچسب‌ها و پایهٔ پرتو یک بار (و در resize) اندازه گرفته می‌شود؛ در هر فریم فقط عدد مقایسه می‌شود */
-      var tagX = [], beam0 = 0;
-      var measureTags = function () {
-        var cur = gsap.getProperty(beam, "x") || 0, br = beam.getBoundingClientRect();
-        beam0 = br.left - cur + br.width / 2;
-        tagX = Array.prototype.map.call(tags, function (t) { var tr = t.getBoundingClientRect(); return tr.left + tr.width / 2; });
-      };
-      measureTags();
-      addEventListener("resize", function () { setTimeout(measureTags, 260); }, { passive: true });
-      var sweep = gsap.fromTo(beam, { x: "0vw" }, {
-        x: "106vw", duration: 7, repeat: -1, yoyo: true, ease: "sine.inOut",
-        onUpdate: function () {
-          var bx = beam0 + (gsap.getProperty(beam, "x") || 0);
-          for (var i = 0; i < tags.length; i++) tags[i].classList.toggle("is-lit", Math.abs(tagX[i] - bx) < 170);
-        },
-      });
-      if ("IntersectionObserver" in window) {
-        new IntersectionObserver(function (es) { if (es[0].isIntersecting) sweep.resume(); else sweep.pause(); }).observe(stage);
-      }
-      /* توقف با هاوس برای مطالعه */
-      stage.addEventListener("pointerenter", function () { sweep.pause(); });
-      stage.addEventListener("pointerleave", function () { sweep.resume(); });
-    }
-
-    /* تیلت سه‌بعدی کل صحنه با موس حذف شد (بازنقاشی پیوستهٔ کل صفحه و افت فریم) */
-
-    /* اسکرول: لایه‌ها از هم باز می‌شوند و متن محو */
-    var drop = function (el, k) { return function () { return Math.round(el.offsetHeight * k); }; };
+    /* اسکرول: عکس کمی آهسته‌تر حرکت می‌کند و متن محو می‌شود */
     var line = { ease: "none", immediateRender: false };
     gsap.timeline({
       scrollTrigger: { trigger: "[data-hero]", start: "top top", end: "bottom top", scrub: true, invalidateOnRefresh: true },
     })
-      .fromTo(sun, { y: 0 }, Object.assign({ y: drop(sun, -0.3) }, line), 0)
-      .fromTo(far, { y: 0 }, Object.assign({ y: drop(far, 0.24) }, line), 0)
-      .fromTo(near, { y: 0 }, Object.assign({ y: drop(near, 0.38) }, line), 0)
+      .fromTo(photo, { yPercent: 0 }, Object.assign({ yPercent: -6 }, line), 0)
       .fromTo("[data-hero] .hero__content", { y: 0, autoAlpha: 1 }, Object.assign({ y: -120, autoAlpha: 0 }, line), 0)
       .fromTo(stats.children, { opacity: 1 }, Object.assign({ opacity: 0 }, line), 0);
-  }
-
-  /* پنجره‌های چشمک‌زن از نقاشی اصلی جدا و در دو لایهٔ مستقل گذاشته می‌شوند؛
-     وگرنه با هر فریمِ چشمک، کل نقاشی ساختمان‌ها دوباره کشیده می‌شد */
-  function twinkleLayers(near) {
-    var svg = near && near.querySelector("svg"), g = svg && svg.querySelector(".win-lights");
-    if (!g) return;
-    var groups = [[], []];
-    Array.prototype.slice.call(g.children).forEach(function (r, i) {
-      if ((i + 1) % 11 === 0) groups[1].push(r);
-      else if ((i + 1) % 7 === 0) groups[0].push(r);
-    });
-    groups.forEach(function (list, i) {
-      var layer = svg.cloneNode(false), lg = g.cloneNode(false);
-      layer.setAttribute("class", "win-tw win-tw--" + i);
-      list.forEach(function (r) { lg.appendChild(r); });
-      layer.appendChild(lg);
-      svg.parentNode.appendChild(layer);
-    });
   }
 
   /* ---------- قفل/رهاسازی اسکرول ---------- */

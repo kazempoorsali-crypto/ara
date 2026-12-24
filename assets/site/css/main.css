@@ -44,7 +44,7 @@
 }
 html.theming body, html.theming .nav, html.theming .marquee, html.theming .golden,
 html.theming .problem, html.theming .gallery, html.theming .floors, html.theming .trust,
-html.theming .assistant, html.theming .foot, html.theming .intro, html.theming .skygateway,
+html.theming .assistant, html.theming .foot, html.theming .skygateway,
 html.theming .searchbar, html.theming .deck__stage, html.theming .chat { transition: background-color .5s, color .5s, border-color .5s; }
 
 :root {
@@ -52,7 +52,7 @@ html.theming .searchbar, html.theming .deck__stage, html.theming .chat { transit
   --font: "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
-@font-face { font-family: "Vazirmatn"; src: url("/assets/fonts/Vazirmatn-Variable.woff2") format("woff2-variations"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Vazirmatn"; src: url("/assets/fonts/Vazirmatn-fa.woff2") format("woff2-variations"); font-weight: 100 900; font-display: swap; }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html.lenis, html.lenis body { height: auto; }
@@ -102,25 +102,8 @@ select { font: inherit; }
 .logo-badge--lg svg { width: 42px; height: 42px; }
 
 /* ---------- Intro ---------- */
-.intro { position: fixed; inset: 0; z-index: 1000; background: var(--bg); display: grid; place-items: center; clip-path: inset(0 0 0 0); transition: clip-path .95s var(--ease); overflow: hidden; }
-.intro.is-done { clip-path: inset(0 0 100% 0); pointer-events: none; }
-/* بیمه: اگر اسکریپت‌ها روی اینترنت کند دیر برسند، پردهٔ ابتدایی خودش پس از ۳ ثانیه کنار می‌رود و صفحه دیده می‌شود */
-.intro { animation: introAutoHide .9s ease 3s forwards; }
-@keyframes introAutoHide { to { clip-path: inset(0 0 100% 0); pointer-events: none; visibility: hidden; } }
-.intro__sun-track { position: absolute; left: 50%; top: 58%; transform: translate(-50%,-50%); width: 1px; height: 1px; }
-.intro__sun { position: absolute; width: clamp(120px, 22vw, 240px); aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); background: radial-gradient(circle at 38% 34%, #ff9a57, #e0531f 58%, #b23a10); box-shadow: 0 0 90px 30px rgba(224, 83, 31, .35), 0 0 220px 90px rgba(224, 83, 31, .12); }
-.intro__build { position: relative; width: clamp(220px, 34vw, 330px); color: var(--ink); }
-.intro__build .ib-s { stroke: var(--ink); }
-.intro__build .ib-f { fill: color-mix(in srgb, var(--gold) 26%, transparent); }
-.intro__brand { position: absolute; text-align: center; margin-top: clamp(150px, 24vw, 240px); }
-.intro__word { display: block; font-size: clamp(1.7rem, 4vw, 2.6rem); font-weight: 900; }
-.intro__brand small { color: var(--ink-faint); font-size: .85rem; }
-.intro__bar { position: absolute; bottom: 18%; left: 50%; transform: translateX(-50%); width: 200px; height: 2px; background: var(--line); border-radius: 2px; overflow: hidden; }
-.intro__bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--green-glow), var(--gold)); }
-.intro__skip { position: absolute; bottom: 2rem; left: 50%; transform: translateX(-50%); color: var(--ink-faint); font-size: .85rem; border: 1px solid var(--line); border-radius: 999px; padding: .45rem 1.2rem; transition: color .3s, border-color .3s; }
-.intro__skip:hover { color: var(--ink); border-color: var(--line-strong); }
-.intro.is-fast .intro__bar, .intro.is-fast .intro__skip { display: none; }
 
+/* بیمه: اگر اسکریپت‌ها روی اینترنت کند دیر برسند، پردهٔ ابتدایی خودش پس از ۳ ثانیه کنار می‌رود و صفحه دیده می‌شود */
 
 /* ---------- بازگشت به بالا (سمت راست) ---------- */
 .totop { position: fixed; top: 50%; right: 1.1rem; transform: translateY(-50%); z-index: 840; width: 48px; height: 48px; border-radius: 50%; background: var(--glass-strong); border: 1px solid var(--line-strong); backdrop-filter: blur(10px); display: grid; place-items: center; box-shadow: 0 12px 34px -12px rgba(0,0,0,.6); transition: border-color .3s, transform .3s; }
@@ -191,185 +174,79 @@ select { font: inherit; }
 /* ---------- Hero: افق شهرِ فرصت ---------- */
 .hero { position: relative; height: 170vh; }
 .hero__stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: grid; place-items: center; }
-.hero__topo { position: absolute; inset: 0; color: var(--ink); opacity: .13; }
-.topo-lines { width: 100%; height: 100%; }
-.blob { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .3; }
-.blob--a { width: 44vw; height: 44vw; right: -12vw; top: -14vw; background: radial-gradient(circle, rgba(63,161,132,.14), transparent 65%); animation: blobFloat 14s ease-in-out infinite alternate; }
-.blob--b { width: 34vw; height: 34vw; left: -10vw; bottom: -8vw; background: radial-gradient(circle, rgba(213,166,38,.14), transparent 62%); animation: blobFloat 18s ease-in-out infinite alternate-reverse; }
-.blob--c { width: 24vw; height: 24vw; left: 30vw; top: 8vh; background: radial-gradient(circle, rgba(91,139,208,.12), transparent 60%); animation: blobFloat 22s ease-in-out infinite alternate; }
-@keyframes blobFloat { to { transform: translate(-4vw, 3vh) scale(1.12); } }
 
-.hero__sun { position: absolute; left: 13%; top: 24%; transform: translate(-50%, 0); width: clamp(150px, 24vw, 300px); aspect-ratio: 1; will-change: transform; }
-.hero__sun-core {
-  position: absolute; inset: 0; border-radius: 50%;
-  background:
-    /* لکه‌های خورشیدی خیلی محو */
-    radial-gradient(14% 12% at 58% 62%, rgba(160, 52, 10, .28) 0%, transparent 100%),
-    radial-gradient(10% 9% at 40% 58%, rgba(160, 52, 10, .22) 0%, transparent 100%),
-    radial-gradient(8% 8% at 66% 40%, rgba(255, 236, 170, .3) 0%, transparent 100%),
-    /* بدنه: هستهٔ داغ → لبهٔ سرخ */
-    radial-gradient(circle at 34% 30%, #fff8dc 0%, #ffe9a8 22%, #ffc35e 42%, #ff9134 62%, #f2601c 78%, #c93c0e 92%, #8f2708 100%);
-  box-shadow:
-    0 0 60px 18px rgba(255, 160, 72, .5),
-    0 0 190px 74px rgba(224, 83, 31, .24),
-    inset -26px -30px 76px rgba(120, 26, 4, .6),
-    inset 14px 16px 48px rgba(255, 240, 200, .5);
-  animation: sunBreathe 6s ease-in-out infinite;
-}
 /* هالهٔ نرم بیرونی */
-.hero__sun-core::before {
-  content: ""; position: absolute; inset: -24%; border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 165, 85, .30) 0%, rgba(255, 140, 66, .12) 45%, transparent 68%);
-  animation: corona 5.5s ease-in-out infinite alternate;
-}
-/* پرتوهای چرخان خیلی ملایم */
-.hero__sun-core::after {
-  content: ""; position: absolute; inset: -85%; border-radius: 50%;
-  background: repeating-conic-gradient(from 0deg, rgba(255, 175, 95, .09) 0deg 5deg, transparent 5deg 15deg);
-  -webkit-mask-image: radial-gradient(circle, transparent 34%, #000 42%, transparent 72%);
-  mask-image: radial-gradient(circle, transparent 34%, #000 42%, transparent 72%);
-  animation: sunRays 70s linear infinite;
-}
-@keyframes sunRays { to { transform: rotate(360deg); } }
-@keyframes corona { from { transform: scale(1); opacity: .8; } to { transform: scale(1.1); opacity: 1; } }
-@keyframes sunBreathe { 50% { transform: scale(1.035); } }
-/* ماه در تم تیره — دهانه‌ها و ترمیناتور واقعی */
-[data-theme="dark"] .hero__sun-core {
-  background:
-    /* دهانه‌ها: سایه + لبهٔ روشن */
-    radial-gradient(7% 7% at 63% 28%, rgba(70, 95, 100, .62) 0%, rgba(96, 118, 122, .18) 62%, transparent 74%),
-    radial-gradient(9% 9% at 62% 28%, transparent 62%, rgba(240, 246, 244, .5) 78%, transparent 92%),
-    radial-gradient(5% 5% at 46% 58%, rgba(70, 95, 100, .58) 0%, rgba(88, 110, 112, .15) 60%, transparent 76%),
-    radial-gradient(7% 7% at 46% 58%, transparent 58%, rgba(240, 246, 244, .4) 76%, transparent 94%),
-    radial-gradient(4% 4% at 34% 42%, rgba(88, 110, 112, .4) 0%, transparent 72%),
-    radial-gradient(6% 6% at 74% 56%, rgba(88, 110, 112, .42) 0%, transparent 74%),
-    radial-gradient(3.5% 3.5% at 56% 74%, rgba(88, 110, 112, .38) 0%, transparent 76%),
-    radial-gradient(3% 3% at 40% 26%, rgba(88, 110, 112, .35) 0%, transparent 80%),
-    /* دریای ماه (ماریا) خیلی محو */
-    radial-gradient(26% 22% at 56% 46%, rgba(120, 140, 142, .22) 0%, transparent 100%),
-    radial-gradient(18% 16% at 40% 64%, rgba(120, 140, 142, .18) 0%, transparent 100%),
-    /* بدنهٔ ماه */
-    radial-gradient(circle at 36% 34%, #ffffff 0%, #f2f6f4 34%, #dde5e1 58%, #bcc9c5 80%, #93a5a1 100%);
-  box-shadow:
-    0 0 60px 14px rgba(205, 226, 220, .3),
-    0 0 170px 60px rgba(170, 200, 195, .14),
-    /* ترمیناتور: سمت راستِ پایین تاریک */
-    inset -34px -30px 74px rgba(48, 68, 66, .62),
-    inset 8px 10px 34px rgba(255, 255, 255, .6);
-}
-[data-theme="dark"] .hero__sun-core::after { display: none; }
-[data-theme="dark"] .hero__sun-core::before {
-  background: radial-gradient(circle, rgba(215, 235, 228, .24) 0%, rgba(190, 215, 208, .1) 45%, transparent 68%);
-}
-[data-theme="light"] .hero__sun-core { box-shadow: 0 0 60px 16px rgba(224, 83, 31, .22), 0 0 150px 60px rgba(224, 83, 31, .08), inset -20px -26px 70px rgba(105, 24, 6, .4), inset 12px 16px 46px rgba(255, 230, 185, .3); }
-[data-theme="light"] .hero__spark { opacity: .25; }
-/* آسمان آبی روشن */
-[data-theme="light"] .hero__stage {
-  background: linear-gradient(180deg, #9fd4ee 0%, #c3e6f6 34%, #ecdcbd 72%, var(--bg) 100%);
-}
-[data-theme="light"] .hero__topo { opacity: .1; }
-/* خط و خطوط ساختمان: نقطه‌چینِ متحرک روی نمای نزدیک */
-[data-theme="light"] .hero__skyline--near svg path:first-of-type {
-  stroke: rgba(122, 82, 34, .5);
-  stroke-width: 1.6;
-  stroke-dasharray: 5 9;
-}
-[data-theme="light"] .hero__title { text-shadow: none; }
-/* تم روشن: متن‌ها تیره، نه سفید */
-[data-theme="light"] .hero__eyebrow {
-  background: rgba(255, 255, 255, .68);
-  color: #2c3a32;
-  border-color: rgba(28, 36, 30, .28);
-  text-shadow: none;
-  box-shadow: 0 8px 26px rgba(90, 120, 135, .18);
-}
-[data-theme="light"] .hero__tag {
-  background: rgba(255, 255, 255, .88);
-  color: #2c3a32;
-  border-color: rgba(28, 36, 30, .2);
-  text-shadow: none;
-}
-[data-theme="light"] .hero__tag b { color: #96741a; }
-[data-theme="light"] .hero__sub {
-  color: #26332b;
-  background: rgba(255, 255, 255, .75);
-  border-color: rgba(28, 36, 30, .16);
-}
-[data-theme="light"] .hero__line.is-accent em { text-shadow: 0 1px 18px rgba(213,166,38,.35); }
-[data-theme="light"] .hero__spark { opacity: .25; }
-/* آسمان آبی روشن */
-[data-theme="light"] .hero__stage {
-  background: linear-gradient(180deg, #9fd4ee 0%, #c3e6f6 34%, #ecdcbd 72%, var(--bg) 100%);
-}
-[data-theme="light"] .hero__topo { opacity: .1; }
-/* خط و خطوط ساختمان: نقطه‌چینِ متحرک روی نمای نزدیک */
-[data-theme="light"] .hero__skyline--near svg path:first-of-type {
-  stroke: rgba(122, 82, 34, .5);
-  stroke-width: 1.6;
-  stroke-dasharray: 5 9;
-}
-[data-theme="light"] .hero__title { text-shadow: none; }
-/* تم روشن: متن‌ها تیره، نه سفید */
-[data-theme="light"] .hero__eyebrow {
-  background: rgba(255, 255, 255, .68);
-  color: #2c3a32;
-  border-color: rgba(28, 36, 30, .28);
-  text-shadow: none;
-  box-shadow: 0 8px 26px rgba(90, 120, 135, .18);
-}
-[data-theme="light"] .hero__tag {
-  background: rgba(255, 255, 255, .88);
-  color: #2c3a32;
-  border-color: rgba(28, 36, 30, .2);
-  text-shadow: none;
-}
-[data-theme="light"] .hero__tag b { color: #96741a; }
-[data-theme="light"] .hero__sub {
-  color: #26332b;
-  background: rgba(255, 255, 255, .75);
-  border-color: rgba(28, 36, 30, .16);
-}
-[data-theme="light"] .hero__line.is-accent em { text-shadow: 0 1px 18px rgba(213,166,38,.35); }
-.hero__cloud { position: absolute; width: 20vw; height: 5.4vh; border-radius: 999px; filter: blur(10px); }
-.hero__cloud::before, .hero__cloud::after {
-  content: ""; position: absolute; border-radius: 50%; background: inherit;
-}
-.hero__cloud::before { width: 52%; aspect-ratio: 1; right: 16%; top: -68%; }
-.hero__cloud::after { width: 34%; aspect-ratio: 1; left: 8%; top: -34%; }
-.hero__cloud--a { top: 15%; right: 8%; animation-duration: 52s; }
-.hero__cloud--b { top: 30%; left: 3%; opacity: .8; animation-duration: 66s; }
-[data-theme="dark"] .hero__cloud { background: rgba(214, 232, 226, .12); }
-[data-theme="light"] .hero__cloud { background: rgba(255, 255, 255, .85); box-shadow: 0 12px 34px rgba(120, 150, 165, .18); }
 
-.hero__skyline { position: absolute; right: -2%; left: -2%; bottom: -2%; will-change: transform; }
-.hero__skyline svg { width: 100%; height: auto; display: block; }
-.hero__skyline--far { opacity: .9; }
+/* پرتوهای چرخان خیلی ملایم */
+
+/* ماه در تم تیره — دهانه‌ها و ترمیناتور واقعی */
+
+/* آسمان آبی روشن */
+
+/* خط و خطوط ساختمان: نقطه‌چینِ متحرک روی نمای نزدیک */
+
+[data-theme="light"] .hero__title { text-shadow: none; }
+/* تم روشن: متن‌ها تیره، نه سفید */
+[data-theme="light"] .hero__eyebrow {
+  background: rgba(255, 255, 255, .68);
+  color: #2c3a32;
+  border-color: rgba(28, 36, 30, .28);
+  text-shadow: none;
+  box-shadow: 0 8px 26px rgba(90, 120, 135, .18);
+}
+
+[data-theme="light"] .hero__sub {
+  color: #26332b;
+  background: rgba(255, 255, 255, .75);
+  border-color: rgba(28, 36, 30, .16);
+}
+[data-theme="light"] .hero__line.is-accent em { text-shadow: 0 1px 18px rgba(213,166,38,.35); }
+
+/* آسمان آبی روشن */
+
+/* خط و خطوط ساختمان: نقطه‌چینِ متحرک روی نمای نزدیک */
+
+[data-theme="light"] .hero__title { text-shadow: none; }
+/* تم روشن: متن‌ها تیره، نه سفید */
+[data-theme="light"] .hero__eyebrow {
+  background: rgba(255, 255, 255, .68);
+  color: #2c3a32;
+  border-color: rgba(28, 36, 30, .28);
+  text-shadow: none;
+  box-shadow: 0 8px 26px rgba(90, 120, 135, .18);
+}
+
+[data-theme="light"] .hero__sub {
+  color: #26332b;
+  background: rgba(255, 255, 255, .75);
+  border-color: rgba(28, 36, 30, .16);
+}
+[data-theme="light"] .hero__line.is-accent em { text-shadow: 0 1px 18px rgba(213,166,38,.35); }
+
 .sky-far-a { stop-color: var(--sky-far-a); }
 .sky-far-b { stop-color: var(--sky-far-b); }
-.hero__skyline--near { }
+
 .sky-near-a { stop-color: var(--sky-near-a); }
 .sky-near-b { stop-color: var(--sky-near-b); }
-[data-theme="dark"] .hero__skyline--near svg { filter: drop-shadow(0 -2px 0 rgba(150, 230, 195, .35)); }
-[data-theme="light"] .hero__skyline--near svg { filter: drop-shadow(0 -2px 0 rgba(255, 244, 220, .9)); }
+
 /* برچسب‌های شناور محله روی افق شهر */
-.hero__tag.is-lit { opacity: 1 !important; transform: translateY(0) !important; animation: none; box-shadow: 0 0 24px rgba(160,205,255,.45); border-color: rgba(160,205,255,.6); }
-.hero__tag--live { z-index: 4; cursor: pointer; display: inline-flex; align-items: center; }
-.hero__tag--live b { color: #ecd07c; margin-inline-start: .35rem; }
-.hero__tag--live:hover { opacity: 1 !important; transform: translateY(-3px) !important; animation: none; box-shadow: 0 10px 30px rgba(160,205,255,.35); border-color: var(--gold); }
-.hero__tag--live:hover b { color: #fff; }
-.hero__tag { position: absolute; z-index: 2; font-size: .72rem; font-weight: 800; color: #f7f4ec; background: rgba(11,18,14,.66); border: 1px solid rgba(247,244,236,.28); border-radius: 999px; padding: .18rem .75rem; backdrop-filter: blur(6px); opacity: 0; animation: tagFloat 5.5s ease-in-out infinite; animation-delay: 2.4s; white-space: nowrap; }
-.hero__tag::after { content: ""; position: absolute; bottom: -7px; right: 50%; transform: translateX(50%); width: 5px; height: 5px; border-radius: 50%; background: var(--st-gold); box-shadow: 0 0 10px var(--st-gold); }
-.hero__tag--1 { bottom: 74%; right: 18%; }
-.hero__tag--2 { bottom: 60%; right: 44%; animation-delay: 3.1s; }
-.hero__tag--3 { bottom: 78%; right: 70%; animation-delay: 3.8s; }
-@keyframes tagFloat { 0%, 100% { opacity: 0; transform: translateY(8px); } 12%, 70% { opacity: 1; transform: translateY(0); } }
-.win-lights rect { fill: var(--win); opacity: 0; animation: winTwinkle 4s ease-in-out infinite; filter: drop-shadow(0 0 4px var(--win-glow)); }
-.win-lights rect:nth-child(3n) { animation-delay: 1.2s; }
-.win-lights rect:nth-child(3n+1) { animation-delay: 2.1s; }
-.win-lights rect:nth-child(4n) { animation-delay: .6s; }
+
 @keyframes winTwinkle { 0%, 100% { opacity: .15; } 50% { opacity: .95; } }
 
-.hero__scrim { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(56% 44% at 50% 42%, var(--scrim) 0%, rgba(7,12,9,.2) 55%, transparent 78%); }
+/* عکس بخش اول: همان شهر در شب و روز (WebP). رنگ زمینه پیش از رسیدن عکس هم‌رنگ آسمان همان عکس است تا هیچ پرشی دیده نشود */
+.hero__photo { position: absolute; inset: 0 0 -7%; background: #0b1a16 url("/assets/img/hero/night.webp") 22% 0 / cover no-repeat; }
+[data-theme="light"] .hero__photo { background-color: #dfe6ea; background-image: url("/assets/img/hero/day.webp"); }
+@media (max-width: 760px) {
+  .hero__photo { background-image: url("/assets/img/hero/night-m.webp"); background-position: 50% 0; }
+  [data-theme="light"] .hero__photo { background-image: url("/assets/img/hero/day-m.webp"); }
+}
+/* سایهٔ نرم زیر متن (سمت راست) و محوشدن لبهٔ پایین در رنگ صفحه */
+.hero__scrim { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg, var(--bg) 0%, transparent 22%), linear-gradient(270deg, rgba(7,14,11,.72) 0%, rgba(7,14,11,.4) 45%, transparent 72%); }
+[data-theme="light"] .hero__scrim { background: linear-gradient(0deg, var(--bg) 0%, transparent 22%), linear-gradient(270deg, rgba(255,252,245,.86) 0%, rgba(255,252,245,.6) 45%, transparent 74%); }
+@media (max-width: 760px) {
+  .hero__scrim { background: linear-gradient(0deg, var(--bg) 0%, transparent 16%), linear-gradient(180deg, rgba(7,14,11,.66) 0%, rgba(7,14,11,.45) 55%, transparent 80%); }
+  [data-theme="light"] .hero__scrim { background: linear-gradient(0deg, var(--bg) 0%, transparent 16%), linear-gradient(180deg, rgba(255,252,245,.82) 0%, rgba(255,252,245,.62) 55%, transparent 80%); }
+}
 .hero__content::before {
   content: ""; position: absolute; inset: -6% -10%;
   background: radial-gradient(70% 60% at 60% 46%, rgba(7, 12, 9, .5), rgba(7, 12, 9, .22) 55%, transparent 78%);
@@ -388,7 +265,7 @@ select { font: inherit; }
 .dot-live { width: 7px; height: 7px; border-radius: 50%; background: var(--st-ok); box-shadow: 0 0 12px var(--st-ok); animation: blink 2.4s infinite; }
 @keyframes blink { 50% { opacity: .35; } }
 .hero__title { font-size: clamp(2rem, 4.6vw, 3.7rem); font-weight: 900; line-height: 1.55; color: var(--hero-ink); text-shadow: 0 2px 8px rgba(7,12,9,.55), 0 10px 44px rgba(7,12,9,.65); }
-.hero__line { display: block; overflow: hidden; padding: .05em 0; }
+.hero__line { display: block; padding: .05em 0; }
 .hero__words .w { display: inline-block; will-change: transform; }
 .hero__line.is-accent em { font-style: normal; color: var(--hero-em); text-shadow: 0 0 44px rgba(213,166,38,.5), 0 2px 8px rgba(7,12,9,.6); position: relative; display: inline-block; }
 .hero__underline { position: absolute; right: 2%; left: 2%; bottom: -0.12em; width: 96%; height: .16em; color: var(--hero-em); opacity: .95; filter: drop-shadow(0 0 10px rgba(213,166,38,.55)); }
@@ -423,31 +300,7 @@ a.hero__stat:hover b { color: #ecd07c; }
 .hero__hint i::after { content: ""; position: absolute; top: -50%; right: 0; width: 100%; height: 50%; background: var(--gold); animation: hintDrop 1.8s ease-in-out infinite; }
 @keyframes hintDrop { to { top: 110%; } }
 
-
 /* ---------- اسکن هولوگرافیک شهر ---------- */
-.hero__holo { position: absolute; inset: 0; overflow: hidden; pointer-events: none; perspective: 900px; }
-.hero__grid-floor {
-  position: absolute; left: -20%; right: -20%; bottom: -6%; height: 34%;
-  background-image:
-    linear-gradient(rgba(127,178,232,.22) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(127,178,232,.22) 1px, transparent 1px);
-  background-size: 46px 34px;
-  transform: rotateX(64deg);
-  transform-origin: 50% 100%;
-  mask-image: linear-gradient(to top, rgba(0,0,0,.9), transparent 85%);
-}
-.hero__beam { position: absolute; top: 8%; bottom: 12%; right: -6%; width: 130px; transform: translateX(0); }
-.hero__beam::before {
-  content: ""; position: absolute; inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(127,178,232,.16) 40%, rgba(160,205,255,.34) 50%, rgba(127,178,232,.16) 60%, transparent);
-  filter: blur(2px);
-}
-.hero__beam-head {
-  position: absolute; top: 0; bottom: 0; right: 50%; width: 2px; transform: translateX(50%);
-  background: linear-gradient(to bottom, transparent, #a8cdf5 30%, #fff 50%, #a8cdf5 70%, transparent);
-  box-shadow: 0 0 18px 3px rgba(160,205,255,.7);
-}
-@keyframes beamSweep { from { transform: translateX(-30vw); } to { transform: translateX(30vw); } }
 
 /* ---------- نوار متحرک ---------- */
 .marquee { position: relative; z-index: 3; background: var(--bg-2); border-block: 1px solid var(--line); overflow: hidden; padding: 1.1rem 0; }
@@ -515,7 +368,6 @@ a.hero__stat:hover b { color: #ecd07c; }
   .deck__stage.is-row::-webkit-scrollbar { display: none; }
   .deck__stage.is-row .dcard { position: static; flex: 0 0 76%; scroll-snap-align: center; }
 }
-
 
 /* ---------- فیلتر بعد از ویترین ---------- */
 .homefilter { padding: 2.2rem 1.25rem 0; background: var(--bg); }
@@ -639,7 +491,7 @@ a.hero__stat:hover b { color: #ecd07c; }
 .floors__progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--green-glow), var(--gold)); }
 
 @media (max-height: 740px) {
-  .hero__tag { display: none; }
+  
   .hero__content { padding-bottom: 96px; transform: translateY(1vh); }
   .hero__title { font-size: clamp(1.7rem, 3.8vw, 2.8rem); line-height: 1.5; }
   .hero__lead { font-size: clamp(.95rem, 1.8vw, 1.15rem); margin-top: .8rem; }
@@ -799,9 +651,9 @@ a.hero__stat:hover b { color: #ecd07c; }
   :root { --nav-h: 64px; }
   .nav__cta { display: none; }
   .hero { height: 140vh; }
-  .hero__sun { left: 8%; top: 11%; width: clamp(110px, 24vw, 150px); }
+  
   .hero__stats { display: none; }
-  .hero__tag { display: none; }
+  
   .hero__hint { right: 1.3rem; bottom: 1.4rem; }
   .hero__cta .btn { width: 100%; }
   .masonry { grid-template-columns: 1fr; }
@@ -820,7 +672,7 @@ a.hero__stat:hover b { color: #ecd07c; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001s !important; transition-duration: .001s !important; }
 }
-.lite .marquee__track, .lite .menu__imgs-track, .lite .skygateway__globe img, .lite .blob { animation: none; }
+.lite .marquee__track, .lite .menu__imgs-track, .lite .skygateway__globe img { animation: none; }
 
 /* ---------- نوار جست‌وجو (مشترک با صفحهٔ آسمان) ---------- */
 .searchbar { display: flex; align-items: stretch; justify-content: center; gap: .4rem; flex-wrap: wrap; max-width: 900px; margin: 0 auto; padding: .7rem; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 20px; box-shadow: 0 24px 60px -30px rgba(0,0,0,.55); }

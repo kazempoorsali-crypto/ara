@@ -63,30 +63,48 @@ COLUMNS = ["id", "source", "token", "url", "vertical", "category", "kind", "deal
 JSON_COLS = {"amenities", "attributes", "images", "feat", "flags", "explain"}
 NEW_COLS = {"feat": "TEXT", "flags": "TEXT", "excluded": "INTEGER DEFAULT 0", "fair_ppm": "REAL", "fair_price": "REAL",
             "discount": "REAL", "score": "REAL", "confidence": "TEXT", "explain": "TEXT", "label": "TEXT", "settlement": "TEXT", "phone": "TEXT", "address": "TEXT", "posted_at": "INTEGER",
-            "user_review": "INTEGER DEFAULT 0", "presale": "INTEGER DEFAULT 0", "last_drop_at": "INTEGER"}
+            "user_review": "INTEGER DEFAULT 0", "presale": "INTEGER DEFAULT 0", "last_drop_at": "INTEGER",
+            # اثر انگشت آخرین ارزش‌گذاری نوشته‌شده؛ در COLUMNS نیست، پس هر upsert آن را خالی می‌کند و ردیف دوباره نوشته می‌شود
+            "val_sig": "INTEGER"}
 
 # شاخص‌های پرس‌وجوهای پرتکرار صفحهٔ اول، جست‌وجو، صفحهٔ آگهی و حساب کاربر
 INDEXES = (
-    "CREATE INDEX IF NOT EXISTS ix_l_active_score ON listings(status, hidden, vertical, score DESC)",
-    "CREATE INDEX IF NOT EXISTS ix_l_active_loc ON listings(status, hidden, city_key, district)",
     "CREATE INDEX IF NOT EXISTS ix_l_source_seen ON listings(source, last_seen)",
-    "CREATE INDEX IF NOT EXISTS ix_l_active_drop ON listings(status, hidden, price_drop)",
-    "CREATE INDEX IF NOT EXISTS ix_l_last_drop ON listings(status, hidden, last_drop_at DESC)",
     "CREATE INDEX IF NOT EXISTS ix_ph_listing_at ON price_history(listing_id, at DESC)",
     "CREATE INDEX IF NOT EXISTS ix_market_loc ON market(city_key, district)",
     "CREATE INDEX IF NOT EXISTS ix_payments_phone ON payments(phone)",
     "CREATE INDEX IF NOT EXISTS ix_sessions_phone ON user_sessions(phone)",
 )
 
+# شرط ثابت همهٔ فهرست‌ها؛ متن آن باید در پرس‌وجو و شاخص یکی باشد تا SQLite شاخص جزئی را به کار ببرد
+LIVE = "status='active' AND hidden=0 AND vertical='estate' AND COALESCE(excluded,0)=0"
+# شاخص‌های سنگین (روی ~۵۰۰ هزار آگهی): بدون آن‌ها هر صفحهٔ اول، آمار، شمارش و فهرست کل جدول چندگیگابایتی را می‌خواند.
+# در پس‌زمینه و پس از باز شدن پورت ساخته می‌شوند (build_heavy_indexes)، نه هنگام راه‌اندازی.
+HEAVY_INDEXES = (
+    # پوششی: آمار، شمارش‌ها و فیلترها بدون دست زدن به خود جدول (~۱۰۰ مگابایت به‌جای چند گیگابایت)
+    ("ix_l_cover", """listings(status, hidden, vertical, city_key, deal, kind, excluded, label, score, discount, pp, area, rooms, year, ppm,
+        price_drop, last_drop_at, presale, settlement, province, district, featured, first_seen, posted_at, last_seen, detail_at, id)"""),
+    ("ix_l_loc", "listings(status, hidden, vertical, city_key, district, first_seen, label, settlement, excluded, deal)"),
+    ("ix_l_live_score", f"listings(score DESC, discount DESC, label, deal) WHERE {LIVE}"),
+    ("ix_l_live_city_score", f"listings(city_key, score DESC, discount DESC) WHERE {LIVE}"),
+    ("ix_l_live_new", f"listings(featured DESC, COALESCE(posted_at, first_seen) DESC, label, deal) WHERE {LIVE}"),
+    ("ix_l_live_dropnew", f"listings(last_drop_at DESC, price_drop DESC, label, deal) WHERE {LIVE}"),
+)
+ORDER_INDEX = {"score DESC, discount DESC": "ix_l_live_score", "featured DESC, COALESCE(posted_at, first_seen) DESC": "ix_l_live_new",
+               "last_drop_at DESC, price_drop DESC": "ix_l_live_dropnew"}
+# شاخص‌هایی که جایشان را بالایی‌ها گرفته‌اند؛ حذف می‌شوند تا هر بازنویسی امتیاز سبک‌تر شود
+OLD_INDEXES = ("ix_l_active_score", "ix_l_score", "ix_l_active_drop", "ix_l_last_drop", "ix_l_active_loc")
+
 BUSY_MS = 5000          # هیچ نوشتنی بیش از ۵ ثانیه منتظر قفل نمی‌ماند (پیش‌تر ۳۰ ثانیه)
-READ_POOL = 24          # بیشینهٔ اتصال‌های خواندنی بیکار در استخر
+READ_POOL = 8           # بیشینهٔ اتصال‌های خواندنی بیکار در استخر (هر کدام تا ۸ مگابایت کش)
 
 
 def _configure_conn(conn, readonly=False):
     """تنظیم یکسان همهٔ اتصال‌های SQLite (نویسنده، خواننده‌ها و فرایند جدای ارزش‌گذاری)."""
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA synchronous=NORMAL")      # در WAL امن است و fsync هر commit را حذف می‌کند
-    conn.execute("PRAGMA cache_size=-64000")       # ۶۴ مگابایت کش صفحه برای هر اتصال
+    # خواننده‌ها ۸ مگابایت (استخر ۲۴تایی ×۶۴ مگابایت تا ۱٫۵ گیگابایت حافظهٔ سرور را می‌گرفت)؛ کش اصلی حافظهٔ مشترک سیستم‌عامل است
+    conn.execute(f"PRAGMA cache_size=-{8000 if readonly else 32000}")
     conn.execute("PRAGMA temp_store=MEMORY")
     conn.execute("PRAGMA mmap_size=268435456")     # ۲۵۶ مگابایت نگاشت حافظه
     conn.execute(f"PRAGMA busy_timeout={BUSY_MS}")
@@ -125,11 +143,29 @@ class Store:
                     if col == "last_drop_at":   # یک بار: زمان آخرین کاهش قیمت از تاریخچه (جای زیرپرس‌وجوی کند مرتب‌سازی)
                         self.db.execute("""UPDATE listings SET last_drop_at=(SELECT MAX(at) FROM price_history ph WHERE ph.listing_id=listings.id)
                                            WHERE price_drop > 0""")
-            self.db.execute("CREATE INDEX IF NOT EXISTS ix_l_score ON listings(score)")
             for sql in INDEXES:
                 self.db.execute(sql)
             self.db.commit()
         self._median_cache = (0, {})
+        self._counts: dict = {}
+        self.indexing = False
+
+    def build_heavy_indexes(self) -> int:
+        """ساخت شاخص‌های سنگین؛ یک بار روی هر پایگاه داده. قفل بین دو شاخص آزاد می‌شود تا نوشتن‌های سایت رد شوند."""
+        have = {r["name"] for r in self.q("SELECT name FROM sqlite_master WHERE type='index'")}
+        todo = [(n, d) for n, d in HEAVY_INDEXES if n not in have]
+        self.indexing = bool(todo)   # ارزش‌گذاری تا پایان ساخت شاخص‌ها صبر می‌کند (تداخل قفل نوشتن)
+        for name, ddl in todo:
+            t = time.time()
+            self.x(f"CREATE INDEX IF NOT EXISTS {name} ON {ddl}")
+            print(f"[index] {name}: {time.time() - t:.1f}s", flush=True)
+            time.sleep(0.5)
+        for name in OLD_INDEXES:
+            if name in have:
+                self.x(f"DROP INDEX IF EXISTS {name}")
+                time.sleep(0.2)
+        self.indexing = False
+        return len(todo)
 
     # ---------------------------------------------------------- helpers
     def _reader(self):
@@ -184,6 +220,7 @@ class Store:
     @staticmethod
     def row_to_dict(r) -> dict:
         d = dict(r)
+        d.pop("val_sig", None)
         for c in JSON_COLS:
             if d.get(c):
                 try:
@@ -267,7 +304,7 @@ class Store:
         return result
 
     def mark(self, lid, **fields):
-        sets = ",".join(f"{k}=?" for k in fields)
+        sets = ",".join(f"{k}=?" for k in fields) + ", val_sig=NULL"   # ارزش‌گذاری بعدی این ردیف را حتماً دوباره بنویسد
         self.x(f"UPDATE listings SET {sets} WHERE id=?", (*fields.values(), lid))
 
     def history(self, lid):
@@ -388,16 +425,21 @@ class Store:
             ids = f["ids"].split(",")[:100]
             add(f"id IN ({','.join('?' * len(ids))})", *ids)
         w = " AND ".join(where)
-        order = {"new": "featured DESC, COALESCE(posted_at, first_seen) DESC", "score": "score IS NULL, score DESC, discount DESC", "deal": "discount IS NULL, discount DESC",
+        order = {"new": "featured DESC, COALESCE(posted_at, first_seen) DESC", "score": "score DESC, discount DESC", "deal": "discount DESC",   # در SQLite تهی کوچک‌ترین است: DESC خودش آخر می‌بردش
                  "cheap": "pp IS NULL, pp ASC", "exp": "pp DESC", "area_asc": "area IS NULL, area ASC", "age_asc": "year IS NULL, year DESC", "exp": "pp DESC", "ppm": "ppm IS NULL, ppm ASC", "area": "area DESC",
                  "drop": "price_drop DESC",
                  # تازه‌ترین کاهش قیمت اول (آخرین تغییر ثبت‌شده در تاریخچهٔ قیمت)
-                 "drop_new": "last_drop_at IS NULL, last_drop_at DESC, price_drop DESC"}.get(f.get("sort") or "score", "score IS NULL, score DESC, discount DESC")
+                 "drop_new": "last_drop_at DESC, price_drop DESC"}.get(f.get("sort") or "score", "score DESC, discount DESC")
         lite = bool(f.get("_lite"))  # فقط چند آگهی (مثلاً «مشابه‌ها»): بدون شمارش کل و بدون ۳۰۰۰ نقطهٔ نقشه
         limit = max(1, min(int(f.get("limit") or 24), 60))
         offset = max(0, int(f.get("offset") or 0))
-        items = [self.row_to_dict(r) for r in self.q(f"SELECT * FROM listings WHERE {w} ORDER BY {order} LIMIT ? OFFSET ?", (*args, limit, offset))]
-        total = len(items) + offset if lite else self.q(f"SELECT COUNT(*) n FROM listings WHERE {w}", args, one=True)["n"]
+        # دو گام: اول فقط شناسهٔ ردیف‌ها (از شاخص)، بعد خواندن کامل همان چند ردیف؛ نه مرتب‌سازی ردیف‌های چندکیلوبایتی
+        ids = self.ordered_rowids(where, args, order, limit, offset)
+        got = {r["_rid"]: r for r in self.q(f"SELECT rowid _rid, * FROM listings WHERE rowid IN ({','.join('?' * len(ids))})", ids)} if ids else {}
+        items = [self.row_to_dict(got[i]) for i in ids if i in got]
+        for d in items:
+            d.pop("_rid", None)
+        total = len(items) + offset if lite else offset + len(ids) if ids and len(ids) < limit else self.count(w, args)
         for d in items:
             d["verdict"] = self.verdict(d)
         # نقطه‌های نقشه (تا ۳۰۰۰) فقط وقتی صریحاً points=1 خواسته شود (نقشهٔ جست‌وجو)؛ فهرست‌ها و صفحهٔ اول هرگز
@@ -411,6 +453,31 @@ class Store:
             d.pop("description", None)
             d["images"] = d["images"][:8 if f.get("imgs") else 1]   # imgs=1: عکس‌های بیشتر برای نمایش چرخشی گالری
         return {"total": total, "items": items, "points": points}
+
+    def ordered_rowids(self, where, args, order, limit, offset) -> list:
+        """فهرست‌های کل کشور (بی‌فیلتر یا فقط «فرصت‌ها»/نوع معامله): از شاخصِ ازپیش‌مرتب فقط چند ردیف اول خوانده می‌شود.
+        خود SQLite این شاخص را انتخاب نمی‌کند و همهٔ ~۴۷۰ هزار ردیف را مرتب می‌کند، پس نامش صریح گفته می‌شود."""
+        w = " AND ".join(where)
+        sql = "SELECT rowid FROM listings {} WHERE " + w + f" ORDER BY {order} LIMIT ? OFFSET ?"
+        ix = ORDER_INDEX.get(order)
+        if ix and w.startswith(LIVE) and set(where[4:]) <= {"label IN ('gold','good')", "deal=?", "price_drop > 0"}:
+            try:
+                return [r[0] for r in self.q(sql.format("INDEXED BY " + ix), (*args, limit, offset))]
+            except sqlite3.OperationalError:   # شاخص هنوز ساخته نشده است
+                pass
+        return [r[0] for r in self.q(sql.format(""), (*args, limit, offset))]
+
+    def count(self, w, args) -> int:
+        """تعداد کل نتیجه‌های یک جست‌وجو؛ ۶۰ ثانیه نگه داشته می‌شود (صفحه‌بندی و بازدید هم‌زمان دوباره نمی‌شمارند)."""
+        key, now = (w, tuple(args)), time.time()
+        hit = self._counts.get(key)
+        if hit and now - hit[0] < 60:
+            return hit[1]
+        n = self.q(f"SELECT COUNT(*) n FROM listings WHERE {w}", args, one=True)["n"]
+        if len(self._counts) > 500:
+            self._counts.clear()
+        self._counts[key] = (now, n)
+        return n
 
     _dist_cache: dict = {}
 

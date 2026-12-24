@@ -37,6 +37,7 @@ import math
 import re
 import statistics
 import time
+import zlib
 
 from catalog import norm
 from store import RENT_RATE
@@ -425,7 +426,7 @@ class _Rec:
     """یک آگهی در بازمحاسبه با همان رابط دیکشنری (l["x"]، l.get، l["x"] = …، {**l}) ولی با __slots__:
     حدود یک‌چهارم حافظهٔ یک dict با ده‌ها کلید. برای ~۵۰۰ هزار آگهی چند صد مگابایت کمتر.
     کلیدی که در فهرست نیست در __dict__ اختیاری می‌نشیند، پس هیچ کلید تازه‌ای خطا نمی‌دهد."""
-    __slots__ = ("_T", "_adj", "_age", "_b", "_base", "_cf", "_cmed", "_cn", "_comp_n", "_comp_v", "_contrib", "_deed_weak", "_disagree", "_disc", "_disc_comp", "_disc_nb", "_district", "_dn", "_fair", "_fair_v", "_flags", "_kg", "_label", "_m", "_model", "_nbref", "_near_sus", "_neff", "_presale", "_ps", "_ps_assumed", "_r", "_rank", "_rank_n", "_ref", "_rps", "_sellers", "_settle", "_sigma", "_sk", "_sk0", "_spatial", "_unc", "_unknown", "_v", "_vb", "_vraw", "_w", "_wb", "_wide", "_x", "area", "city_key", "deal", "district", "feat", "first_seen", "id", "kind", "label", "lat", "lng", "n_images", "negotiable", "posted_at", "pp", "price", "province", "user_review", "__dict__")
+    __slots__ = ("_T", "_adj", "_age", "_b", "_base", "_cf", "_cmed", "_cn", "_comp_n", "_comp_v", "_contrib", "_deed_weak", "_disagree", "_disc", "_disc_comp", "_disc_nb", "_district", "_dn", "_fair", "_fair_v", "_flags", "_kg", "_label", "_m", "_model", "_nbref", "_near_sus", "_neff", "_presale", "_ps", "_ps_assumed", "_r", "_rank", "_rank_n", "_ref", "_rps", "_sellers", "_settle", "_sigma", "_sk", "_sk0", "_spatial", "_unc", "_unknown", "_v", "_vb", "_vraw", "_w", "_wb", "_wide", "_x", "area", "city_key", "deal", "district", "feat", "first_seen", "id", "kind", "label", "lat", "lng", "n_images", "negotiable", "posted_at", "pp", "price", "province", "user_review", "val_sig", "__dict__")
 
     def __getitem__(self, k):
         try:
@@ -467,7 +468,7 @@ def _mem_log(stage, n):
 
 VAL_COLS = ", ".join((
     "id", "deal", "kind", "province", "city_key", "district", "price", "pp", "area", "negotiable",
-    "phone", "title", "description", "lat", "lng", "feat", "posted_at", "first_seen", "user_review", "label",
+    "phone", "title", "description", "lat", "lng", "feat", "posted_at", "first_seen", "user_review", "label", "val_sig",
 ))
 
 FEAT_VERSION = 2  # با هر بهبود استخراج ویژگی (سن از متن، سند براتی، …) یک واحد بالا می‌رود تا آگهی‌های موجود هم بازخوانی شوند
@@ -863,8 +864,9 @@ def recompute(store, thresholds: dict | None = None) -> dict:
 
     # نتیجه‌ها بسته‌بسته نوشته می‌شوند (نه یک فهرست ۵۰۰ هزارتایی از JSON در حافظه)؛ شمارش‌ها جدا نگه داشته می‌شود
     UPD_SQL = """UPDATE listings SET fair_ppm=?, fair_price=?, discount=?, score=?, confidence=?, explain=?,
-                   excluded=?, flags=?, label=?, settlement=? WHERE id=?"""
+                   excluded=?, flags=?, label=?, settlement=?, val_sig=? WHERE id=?"""
     updates = []
+    skipped = 0
     cnt = {"excluded": 0, "ranked": 0, "labels": {}}
     for l in rows:
         flags, label, d = l["_flags"], l["_label"], l["_disc"]
@@ -949,19 +951,30 @@ def recompute(store, thresholds: dict | None = None) -> dict:
                    "sus": [SIGNAL_TEXT[k] for k in feat.get("sus", []) if k in SIGNAL_TEXT],
                    "deed_weak": bool(l.get("_deed_weak")), "unknown": l.get("_unknown") or [],
                    "comp_v": round(l["_comp_v"]) if l.get("_comp_v") else None}
-        updates.append((round(l["_fair_v"]) if l.get("_fair_v") else None, round(fair) if fair else None,
-                        round(d, 4) if d is not None else None, score, conf,
-                        json.dumps(explain, ensure_ascii=False), excluded, json.dumps(flags), label,
-                        l["_settle"], l["id"]))
         cnt["excluded"] += 1 if excluded else 0
         cnt["ranked"] += 1 if score is not None else 0
         cnt["labels"][label] = cnt["labels"].get(label, 0) + 1
+        # ردیفی که نتیجه‌اش عملاً همان قبلی است بازنویسی نمی‌شود (هر دور صدها هزار ردیف × چند شاخص، دیسک سرور را
+        # دقیقه‌ها اشغال می‌کرد و سایت کند می‌شد). فرصت‌ها با دقت کامل سنجیده می‌شوند، بقیه با گام ۱٪؛ سن آگهی هفتگی.
+        opp = label in ("gold", "good")
+        sig_v = zlib.crc32(repr((label, conf, excluded, flags, l["_settle"], round(l["_age"] / 7),
+                                 round(math.log(l["_fair_v"]), 3 if opp else 2) if l.get("_fair_v") else None,
+                                 round(d, 3 if opp else 2) if d is not None else None,
+                                 (score, l.get("_rank"), l.get("_rank_n"), profit) if opp else round(score) if score is not None else None,
+                                 explain["ctx"], explain["caution"], explain["sus"], explain["deed_weak"], explain["unknown"], explain["raised"])).encode())
+        if l.get("val_sig") == sig_v:
+            skipped += 1
+            continue
+        updates.append((round(l["_fair_v"]) if l.get("_fair_v") else None, round(fair) if fair else None,
+                        round(d, 4) if d is not None else None, score, conf,
+                        json.dumps(explain, ensure_ascii=False), excluded, json.dumps(flags), label,
+                        l["_settle"], sig_v, l["id"]))
         if len(updates) >= 5000:
             # نوشتن در بسته‌های کوچک: قفل نوشتن پایگاه داده هر بار فقط کسری از ثانیه گرفته می‌شود و سایت منتظر نمی‌ماند
             store.batch(UPD_SQL, updates)
             updates = []
     store.batch(UPD_SQL, updates)
-    _mem_log("written", len(rows))
+    _mem_log("written", len(rows) - skipped)
     with store.lock:
         store.db.execute("DELETE FROM market")
         store.db.executemany("INSERT INTO market VALUES(?,?,?,?,?,?,?,?)", market)
@@ -974,7 +987,7 @@ def recompute(store, thresholds: dict | None = None) -> dict:
             "raised": {"all": sum(1 for l in rows if first_pp.get(l["id"]) and l.get("pp") and l["pp"] > first_pp[l["id"]] * 1.001),
                        "was_opp": sum(1 for l in rows if l.get("label") in ("gold", "good") and first_pp.get(l["id"]) and l.get("pp")
                                       and l["pp"] > first_pp[l["id"]] * 1.001)},
-            "seconds": round(time.time() - t0, 2)}
+            "written": len(rows) - skipped, "seconds": round(time.time() - t0, 2)}
     store.set_setting("valuation_info", info)
     store.set_setting("estimator", estimator)
     return info
