@@ -258,6 +258,76 @@
     });
   }
 
+  /* ---------- سه صحنهٔ بخش اول: فقط رایانه و پس از باز شدن کامل صفحه ---------- */
+  function initScenes() {
+    var dots = document.querySelector("[data-hero-dots]"), base = document.querySelector("[data-hero-photo]"), root = document.documentElement;
+    var net = navigator.connection || {};
+    if (!dots || !base || matchMedia("(max-width: 760px)").matches || net.saveData || /2g/.test(net.effectiveType || "")) return;
+    var ORDER = ["maket", "tehran", "nama"], ready = { maket: 1 }, timer = 0, visible = true, want = "maket";
+    var still = LITE || matchMedia("(prefers-reduced-motion: reduce)").matches;   /* تعویض فقط با دست */
+    var pause = dots.querySelector("[data-scene-pause]"), paused = still;
+    var url = function (n) { return "/assets/img/hero/" + n + (FM.theme === "light" ? "-day" : "-night") + ".webp"; };
+    var load = function (n, cb) {
+      var im = new Image();
+      im.onload = function () {
+        if (!base.parentNode.querySelector(".hero__photo--" + n)) {
+          var d = document.createElement("div");
+          d.className = "hero__photo hero__photo--" + n;
+          d.setAttribute("aria-hidden", "true"); d.setAttribute("data-hero-photo", "");
+          base.parentNode.insertBefore(d, base.parentNode.querySelector(".hero__scrim"));
+          d.offsetWidth;   /* تا محو شدن از صفر شروع شود */
+        }
+        ready[n] = 1; if (cb) cb();
+      };
+      im.src = url(n);
+    };
+    var show = function (n) {
+      root.setAttribute("data-scene", n);
+      dots.querySelectorAll("[data-scene-to]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.sceneTo === n)); });
+    };
+    var go = function (n) { want = n; if (ready[n]) show(n); else load(n, function () { if (want === n) show(n); }); };
+    var plan = function () {
+      clearTimeout(timer);
+      if (paused) return;
+      timer = setTimeout(function () {
+        if (!document.hidden && visible && window.scrollY < 150) go(ORDER[(ORDER.indexOf(root.getAttribute("data-scene")) + 1) % 3]);
+        plan();
+      }, 8000);
+    };
+    dots.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return;
+      if (b === pause) { paused = !paused; pause.setAttribute("aria-pressed", String(paused)); pause.setAttribute("aria-label", paused ? "ادامهٔ تعویض خودکار تصویر" : "توقف تعویض خودکار تصویر"); }
+      else go(b.dataset.sceneTo);
+      plan();
+    });
+    root.addEventListener("fm:theme", function () { ready = { maket: 1 }; });
+    if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { visible = es[es.length - 1].isIntersecting; }).observe(base);
+    if (still) pause.hidden = true;
+    dots.hidden = false;
+    plan();
+  }
+
+  /* ---------- چرخش سه‌بعدی کارت‌ها به سمت ماوس (یک شنونده برای همه) ---------- */
+  function initTilt() {
+    if (LITE || !matchMedia("(hover: hover) and (min-width: 761px)").matches) return;
+    var cur = null, ev = null, raf = 0;
+    var off = function () { if (cur) { cur.classList.remove("is-t3"); cur = null; } };
+    document.addEventListener("pointermove", function (e) {
+      if (e.pointerType === "touch") return;
+      ev = e;
+      if (!raf) raf = requestAnimationFrame(function () {
+        raf = 0;
+        var el = ev.target.closest && ev.target.closest(".ncard, .pros__card, .problem__card, .level, .skygateway__card");
+        if (el !== cur) { off(); cur = el; if (el) el.classList.add("t3", "is-t3"); }
+        if (!el) return;
+        var r = el.getBoundingClientRect(), x = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)), k = r.width > 700 ? 3 : 9;
+        el.style.setProperty("--ry", ((x - .5) * k).toFixed(2) + "deg"); el.style.setProperty("--rx", ((.5 - y) * k).toFixed(2) + "deg");
+        el.style.setProperty("--mx", (x * 100).toFixed(1) + "%"); el.style.setProperty("--my", (y * 100).toFixed(1) + "%");
+      });
+    }, { passive: true });
+    document.documentElement.addEventListener("pointerleave", off);
+  }
+
   /* ---------- Hero: Idle Loop + Mouse-follow چندلایه ---------- */
   function initHero() {
     if (!FM.isHome) return;
@@ -286,7 +356,24 @@
       io.observe(el);
     });
 
+    if (document.readyState === "complete") initScenes(); else window.addEventListener("load", initScenes);
+    initTilt();
+
     if (LITE) return;
+
+    /* عمق بخش اول: تصویر خلاف جهت ماوس و جعبه‌ها هم‌جهت آن، چند پیکسل جابه‌جا می‌شوند */
+    if (stage && matchMedia("(hover: hover) and (min-width: 761px)").matches) {
+      var px = 0, py = 0, pend = false;
+      stage.addEventListener("pointermove", function (e) {
+        px = e.clientX / innerWidth - .5; py = e.clientY / innerHeight - .5;
+        if (pend) return;
+        pend = true;
+        requestAnimationFrame(function () {
+          pend = false;
+          stage.style.setProperty("--px", px.toFixed(3)); stage.style.setProperty("--py", py.toFixed(3));
+        });
+      }, { passive: true });
+    }
 
     /* بیرون از دید: همهٔ انیمیشن‌های دائمی بخش اول می‌ایستند تا اسکرول بقیهٔ صفحه سبک باشد */
     if ("IntersectionObserver" in window) {
@@ -381,7 +468,7 @@
     function parallax() {
       moving = false;
       var h = hero.offsetHeight || 1, k = Math.min(1, Math.max(0, window.scrollY / h));
-      photo.style.transform = k ? "translateY(" + (-6 * k).toFixed(2) + "%)" : "";
+      stage.style.setProperty("--sy", (-6 * k).toFixed(2) + "%");
       txt.style.opacity = k ? (1 - k).toFixed(3) : "";
       txt.style.translate = k ? "0 " + (-120 * k).toFixed(1) + "px" : "";
       if (stats) stats.style.opacity = k ? (1 - k).toFixed(3) : "";
