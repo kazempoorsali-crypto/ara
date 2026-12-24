@@ -52,7 +52,12 @@ DEFAULT_EXPANSION = {"auto": True, "active": list(catalog.NORTH), "order": list(
 def _value_proc(path: str, th):
     """اجرای بازمحاسبه در فرایند فرزند با اتصال جداگانهٔ خودش به پایگاه داده و اولویت پایین پردازنده."""
     try:
-        os.nice(10)
+        os.nice(19)
+    except Exception:  # noqa: BLE001
+        pass
+    try:   # دیسک هم فقط وقتی به این فرایند می‌رسد که سایت به آن نیازی ندارد
+        import subprocess
+        subprocess.run(["ionice", "-c3", "-p", str(os.getpid())], capture_output=True, timeout=5)
     except Exception:  # noqa: BLE001
         pass
     from pathlib import Path
@@ -287,14 +292,20 @@ class Ingestor:
     FIRST_VALUE_DELAY = 180   # نخستین بازمحاسبه ۳ دقیقه پس از راه‌اندازی (نه در ثانیهٔ صفر، هم‌زمان با گرم شدن کش‌ها)
 
     def value_loop(self):
-        last = 0
+        last = took = 0
         if self.stop.wait(self.FIRST_VALUE_DELAY):
             return
         while not self.stop.is_set():
+            if getattr(self.store, "indexing", False) and not self.stop.wait(10):
+                continue
             # بیش از هر ۲۰ دقیقه یک بار نه: بازمحاسبهٔ همهٔ آگهی‌ها سنگین است و با دریافت پیوسته وگرنه تقریباً همیشه در حال اجراست
-            if (self.dirty >= 25 and time.time() - last > 1200) or (self.dirty and time.time() - last > 1800) or not last:
+            # و دست‌کم سه برابر مدت خودش استراحت، تا روی سرور کوچک بیشترِ وقت دیسک و پردازنده مال سایت باشد
+            gap = max(1200, min(3 * 3600, 3 * took))
+            if (self.dirty >= 25 and time.time() - last > gap) or (self.dirty and time.time() - last > gap * 1.5) or not last:
+                t = time.time()
                 self.run_valuation()
                 last = time.time()
+                took = last - t
             self.stop.wait(20)
 
     def poke(self):

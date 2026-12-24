@@ -1,0 +1,77 @@
+"""تضمین‌های سرعت: شاخص‌ها، عکس روی دیسک، ارزش‌گذاری بدون بازنویسی بیهوده، نسخهٔ محتوایی فایل‌ها و وزن تصویرها."""
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "server"))
+
+import app as A  # noqa: E402
+import sitepage  # noqa: E402
+import valuation  # noqa: E402
+from store import Store  # noqa: E402
+
+ok = 0
+
+
+def check(name, cond):
+    global ok
+    assert cond, name
+    ok += 1
+    print("✓", name)
+
+
+tmp = Path(tempfile.mkdtemp())
+s = Store(tmp / "ara.db")
+now = int(time.time())
+rows = [{"id": f"dv-t{i}", "source": "divar", "url": f"https://x/{i}", "title": f"آپارتمان {90 + i % 30} متری", "vertical": "estate", "kind": "apartment",
+         "deal": "sale", "city_key": "rasht", "city": "رشت", "province": "gilan", "district": "گلسار", "price": (4_000 + i * 7) * 1_000_000,
+         "area": 90 + i % 30, "rooms": 2, "year": 1398, "status": "active", "posted_at": now - i * 60} for i in range(120)]
+for r in rows:
+    s.upsert(r)
+s.build_heavy_indexes()
+check("ساخت دوبارهٔ شاخص‌ها کاری ندارد", s.build_heavy_indexes() == 0)
+
+seen = []
+q0 = s.q
+s.q = lambda sql, *a, **k: (seen.append(sql), q0(sql, *a, **k))[1]
+n1 = len(s.search({"limit": 24})["items"])
+s.q = q0
+plan = " ".join(r[3] for r in s.q("EXPLAIN QUERY PLAN " + seen[0], (24, 0)))
+check("فهرست صفحهٔ اول از شاخص می‌خواند و کل جدول را مرتب نمی‌کند", n1 == 24 and "ix_l_live_score" in plan and "TEMP B-TREE" not in plan)
+plan = " ".join(r[3] for r in s.q("EXPLAIN QUERY PLAN SELECT city_key, COUNT(*) FROM listings WHERE status='active' AND hidden=0 AND vertical='estate' GROUP BY city_key"))
+check("شمارش شهرها بدون خواندن جدول", "COVERING INDEX" in plan)
+
+first = valuation.recompute(s)
+one = [dict(r) for r in s.q("SELECT id,label,score,discount,val_sig FROM listings ORDER BY id")]
+second = valuation.recompute(s)
+two = [dict(r) for r in s.q("SELECT id,label,score,discount,val_sig FROM listings ORDER BY id")]
+print("  نوشته‌شده:", (s.get_setting("valuation_info") or {}).get("written"), "از", len(rows))
+check("نتیجهٔ ارزش‌گذاری دوم عین اولی است", one == two)
+check("بار دوم تقریباً چیزی دوباره نوشته نمی‌شود", (s.get_setting("valuation_info") or {})["written"] <= len(rows) * 0.05)
+s.upsert({**rows[5], "price": 1_500_000_000})
+check("آگهی تغییرکرده نشان ارزش‌گذاری را از دست می‌دهد", s.q("SELECT val_sig FROM listings WHERE id='dv-t5'")[0][0] is None)
+
+snap = tmp / "snapshot.pkl"
+sitepage._CACHE.clear()
+sitepage.cached("stats", 60, lambda: {"n": 7})
+sitepage.cached("home-html", 60, lambda: "x")
+sitepage.snapshot_save(snap)
+sitepage._CACHE.clear()
+check("پس از راه‌اندازی دوباره نتیجه‌ها از دیسک برمی‌گردند (بدون HTML نسخه‌دار)", sitepage.snapshot_load(snap) == 1 and "home-html" not in sitepage._CACHE)
+t = time.time()
+v = sitepage.cached("stats", 60, lambda: (time.sleep(1), {"n": 8})[1])
+check("نخستین بازدیدکننده منتظر محاسبه نمی‌ماند", v == {"n": 7} and time.time() - t < 0.3)
+snap.write_bytes(b"broken")
+sitepage._CACHE.clear()
+check("عکس خراب روی دیسک بی‌خطر است", sitepage.snapshot_load(snap) == 0)
+
+h = A.Handler.versioned(b'<script src="/assets/site/js/app.js?v=1"></script>').decode()
+check("نسخهٔ فایل از محتوای خودش است", A.Handler.file_tag("assets/site/js/app.js") in h and "?v=1\"" not in h)
+css = (ROOT / "assets/site/css/account.css").read_bytes()
+m = A.min_css(css)
+check("CSS فشرده سالم است", m.count(b"{") == m.count(b"}") and b"/*" not in m and len(m) < len(css))
+for n, cap in (("night", 140), ("day", 140), ("night-m", 70), ("day-m", 70)):
+    check(f"عکس بخش اول {n} سبک است", (ROOT / f"assets/img/hero/{n}.webp").stat().st_size < cap * 1024)
+print(f"\nهمهٔ {ok} بررسی سرعت گذشت")

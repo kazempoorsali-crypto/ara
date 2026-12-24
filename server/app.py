@@ -183,7 +183,6 @@ class BoundedServer(ThreadingHTTPServer):
             super().process_request_thread(request, client_address)
         finally:
             self.slots.release()
-SITEMAP: dict = {}
 LLMS: dict = {}
 # کش کوتاه مرورگر برای پاسخ‌های عمومی (پیکربندی، آمار، فهرست آگهی برای مهمان)
 PUBLIC_CACHE = "public, max-age=30, stale-while-revalidate=120"
@@ -341,10 +340,6 @@ class App:
         self.telegram.assistant = Assistant(self.telegram, self, estimate_value)   # دستیار فارسی ربات تلگرام
         self.flags = Flags(self.store)
         seo.ensure_articles(self.store)
-        # اصلاح امتیازهای اشتباه قبلی در دیتابیس
-        try:
-            self.store.x("UPDATE listings SET score=84.9 WHERE label='good' AND score>=85")
-        except: pass
         if not self.store.get_setting("mig_strict_lock_v1"):
             b = self.store.get_setting("billing") or {}
             self.store.set_setting("billing", {**b, "free_preview": 0, "trial_enabled": False, "weekly_price": b.get("weekly_price") or 98000, "monthly_price": b.get("monthly_price") or 248000})
@@ -385,11 +380,9 @@ class App:
         """استان‌های فعال غیرشمالی و شهرهایشان برای سایت (شمال در خود سایت ثابت است)."""
         act = [p for p in self.ingest.expansion()["active"] if p not in catalog.NORTH]
         # استان‌هایی که آگهی فعال دارند (حتی اگر دریافتشان متوقف شده) هم شناخته شوند؛ وگرنه صفحهٔ محلهٔ تهران «۰ آگهی» نشان می‌داد
-        now = time.time()
-        if now - getattr(self, "_live_prov_at", 0) > 300:
-            self._live_prov = [r[0] for r in self.store.q("SELECT DISTINCT province FROM listings WHERE status='active' AND hidden=0 AND province IS NOT NULL")]
-            self._live_prov_at = now
-        act += [p for p in self._live_prov if p in catalog.PROVINCES and p not in catalog.NORTH and p not in act]
+        live = sitepage.cached("live-prov", 600, lambda: [r[0] for r in self.store.q(
+            "SELECT DISTINCT province FROM listings WHERE status='active' AND hidden=0 AND vertical='estate' AND province IS NOT NULL")])
+        act += [p for p in live if p in catalog.PROVINCES and p not in catalog.NORTH and p not in act]
         return {"active": catalog.NORTH + act,
                 "provinces": [{"id": p, "name": catalog.PROVINCES[p]["name"], "center": list(catalog.PROVINCES[p]["center"])} for p in act],
                 "cities": [{"id": c["key"], "name": c["name"], "province": c["province"], "lat": c["lat"], "lng": c["lng"], "tags": []}
@@ -486,6 +479,12 @@ def estimate_value(store, q: dict) -> dict:
     ppm = math.exp(b[0] + adj)
     return {"ppm": ppm, "total": ppm * area, "base_ppm": math.exp(b[0]), "effects": effects, "method": method,
             "n": b[1], "model": {"n": model["n"], "r2": model["r2"]} if model and method == "model" else None}
+
+
+def min_css(data: bytes) -> bytes:
+    """توضیح‌ها و فاصله‌های اضافهٔ CSS هنگام ارسال حذف می‌شوند (فایل‌های مخزن خوانا می‌مانند)."""
+    data = re.sub(rb"/\*.*?\*/", b"", data, flags=re.S)
+    return re.sub(rb"\s*\n\s*", b"\n", data).strip()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -598,9 +597,23 @@ class Handler(BaseHTTPRequestHandler):
     @staticmethod
     def versioned(data: bytes) -> bytes:
         """هر نسخهٔ تازه، فایل‌های تازه را از مرورگر می‌خواهد (شکستن کش)."""
-        tag = re.sub(r"\W", "", VERSION.split("|")[0])
-        # نسخهٔ دستی (?v=...) هم با نسخهٔ واقعی جایگزین می‌شود تا هیچ فایلی در کش مرورگر نماند
-        return re.sub(rb'((?:src|href)="/?assets/[^"?]+\.(?:js|css))(?:\?v=[^"]*)?"', lambda m: m.group(1) + b"?v=" + tag.encode() + b'"', data)
+        # نسخه = اثر انگشت محتوای خود فایل: با هر به‌روزرسانی سایت فقط فایل‌های واقعاً تغییرکرده دوباره دانلود می‌شوند
+        return re.sub(rb'((?:src|href)="/?(assets/[^"?]+\.(?:js|css)))(?:\?v=[^"]*)?"',
+                      lambda m: m.group(1) + b"?v=" + Handler.file_tag(m.group(2).decode()).encode() + b'"', data)
+
+    _FILE_TAGS: dict = {}
+
+    @staticmethod
+    def file_tag(rel: str) -> str:
+        try:
+            f = ROOT / rel
+            mt = f.stat().st_mtime_ns
+            hit = Handler._FILE_TAGS.get(rel)
+            if not hit or hit[0] != mt:
+                hit = Handler._FILE_TAGS[rel] = (mt, hashlib.md5(f.read_bytes()).hexdigest()[:10])
+            return hit[1]
+        except OSError:
+            return re.sub(r"\W", "", VERSION.split("|")[0])
 
     def page_html(self, data: bytes) -> bytes:
         """صفحهٔ اصلی با نسخهٔ فایل‌ها و طراحی انتخاب‌شده در پنل (بدون پرش ظاهر هنگام بارگذاری)."""
@@ -731,9 +744,8 @@ class Handler(BaseHTTPRequestHandler):
             msm = re.fullmatch(r"/sitemap(?:-(pages|places|ads))?\.xml", url.path)
             if msm:
                 key = self.base_url()
-                if SITEMAP.get("key") != key or time.time() - SITEMAP.get("at", 0) > 600:
-                    SITEMAP.update(key=key, at=time.time(), xml=seo.sitemap(self.app, key))
-                return self.send_text(SITEMAP["xml"][msm.group(1) or "index"], "application/xml; charset=utf-8")
+                xml = sitepage.cached("sitemap|" + key, 900, lambda: seo.sitemap(self.app, key))
+                return self.send_text(xml[msm.group(1) or "index"], "application/xml; charset=utf-8")
             # صفحه‌های سایت اصلی: دادهٔ واقعی (آمار، محله‌ها، فرصت‌ها) در خود HTML گذاشته می‌شود
             SITE_PAGES = {"/": ("index.html", "home"), "/index.html": ("index.html", "home"),
                           "/sky.html": ("sky.html", "sky"), "/property.html": ("property.html", "property"),
@@ -847,6 +859,8 @@ class Handler(BaseHTTPRequestHandler):
         if ctype.startswith("text/") or ctype in ("application/javascript", "image/svg+xml"):
             ctype += "; charset=utf-8"
         data = target.read_bytes()
+        if rel.endswith(".css"):
+            data = min_css(data)
         if rel == "app.html":
             data = self.page_html(data)
         elif rel.endswith(".html"):
@@ -1801,7 +1815,7 @@ class Handler(BaseHTTPRequestHandler):
             slug = seo.slugify(data.get("slug") or data.get("title") or "")
             if data.get("delete"):
                 s.x("DELETE FROM articles WHERE slug=?", (slug,))
-                SITEMAP.clear()
+                sitepage.invalidate("sitemap|")
                 return self.send_json({"ok": True})
             title, body = (data.get("title") or "").strip()[:200], (data.get("body") or "").strip()[:60000]
             if not slug or len(title) < 5 or len(body) < 50:
@@ -1814,7 +1828,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("پیوند ویدیو شناخته نشد؛ نشانی صفحهٔ ویدیو در آپارات (aparat.com/v/...) یا یوتیوب را بگذارید")
             s.x("INSERT OR REPLACE INTO articles(slug,title,summary,body,city_key,published,created,updated,video_url) VALUES(?,?,?,?,?,?,?,?,?)",
                 (slug, title, (data.get("summary") or "").strip()[:300], body, ck, int(bool(data.get("published", True))), old["created"] if old else now, now, vurl))
-            SITEMAP.clear()
+            sitepage.invalidate("sitemap|")
             return self.send_json({"ok": True, "slug": slug})
         if path == "/api/admin/expansion":
             exp = a.ingest.expansion()
@@ -1847,10 +1861,25 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json({"error": "مسیر نامعتبر"}, 404)
 
 
+def _snapshot_loop(path, every=60):
+    """ذخیرهٔ دوره‌ای نتیجه‌های سنگین؛ نخستین ذخیره زود است تا راه‌اندازی دوبارهٔ نزدیک هم بی‌انتظار باشد."""
+    time.sleep(20)
+    while True:
+        try:
+            sitepage.snapshot_save(path)
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+        time.sleep(every)
+
+
 def warm_up(port, app):
     """گرم کردن کش‌ها پس از هر راه‌اندازی (مثلاً پس از به‌روزرسانی خودکار): نخستین بازدیدکننده صفحهٔ آماده می‌گیرد.
     با همان نشانی عمومی سایت (اگر ثبت شده) درخواست می‌دهد تا کلیدهای کش با درخواست‌های واقعی یکی باشند."""
     time.sleep(1.0)
+    try:
+        app.store.build_heavy_indexes()   # فقط بار اول کار دارد؛ پورت باز است و خواندن‌ها منتظر نمی‌مانند
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
     base = ""
     try:
         base = app.store.get_setting("public_base") or ""
@@ -1879,6 +1908,9 @@ def main():
     args = ap.parse_args()
 
     Handler.app = App(Path(args.data))
+    snap = Path(args.data) / "snapshot.pkl"
+    n = sitepage.snapshot_load(snap)
+    print(f"[snapshot] {n} نتیجهٔ آماده از دیسک", flush=True)
     Handler.app.ingest.start()
     Handler.app.bale.start()
     import dailyreport
@@ -1901,6 +1933,7 @@ def main():
     if not args.no_browser:
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
     threading.Thread(target=warm_up, args=(args.port, Handler.app), name="warm-up", daemon=True).start()
+    threading.Thread(target=_snapshot_loop, args=(snap,), name="snapshot", daemon=True).start()
     threading.Thread(target=_imgcache_prune_loop, args=(Handler.app,), name="imgcache-prune", daemon=True).start()
     try:
         httpd.serve_forever()
