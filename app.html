@@ -51,8 +51,9 @@
     "prefetch": [ { "source": "list", "urls": ["/"], "eagerness": "eager" } ]
   }
   </script>
-  <link rel="preload" href="/assets/fonts/Vazirmatn-fa.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css" />
+
+  <!-- کتابخانهٔ نقشه (۴۵ کیلوبایت) فقط وقتی نقشه‌ای به دید می‌رسد بار می‌شود: UI.leaflet در ui.js -->
+  <link rel="lazy-map" href="assets/vendor/leaflet/leaflet.css" />
   <link rel="stylesheet" href="assets/css/style.css" />
   <link rel="stylesheet" href="/assets/site/css/share.css?v=1792938785" />
   <style>
@@ -184,15 +185,28 @@
   <div class="toast" id="toast" role="status"></div>
 
   <!--APP_BOOT-->
-  <script src="assets/vendor/leaflet/leaflet.js"></script>
+  <script type="text/lazy-map" src="assets/vendor/leaflet/leaflet.js"></script>
   <script src="assets/js/data.js"></script>
   <script src="assets/js/nlp.js"></script>
   <script src="/assets/site/js/free-mode.js?v=1"></script>
   <script src="assets/js/api.js"></script>
   <script src="assets/js/ui.js"></script>
-  <script src="/assets/site/js/price-sheet.js" defer></script>
   <script src="assets/js/app.js"></script>
   <script src="/assets/site/js/share-kit.js?v=1792938785"></script>
-  <script src="/assets/site/js/poster.js?v=1792938785"></script>
+  <script type="text/lazy" src="/assets/site/js/price-sheet.js"></script>
+  <script type="text/lazy" src="/assets/site/js/poster.js?v=1792938785"></script>
+  <script>
+    // برگهٔ تحلیل و پوستر پس از بازشدن کامل صفحه یا با نخستین لمس کاربر بار می‌شوند
+    (function () {
+      var done = false;
+      function go() {
+        if (done) return; done = true;
+        document.querySelectorAll('script[type="text/lazy"]').forEach(function (o) { var n = document.createElement("script"); n.src = o.src || o.getAttribute("src"); n.async = false; document.body.appendChild(n); });
+      }
+      function idle() { window.requestIdleCallback ? requestIdleCallback(go, { timeout: 2500 }) : setTimeout(go, 600); }
+      if (document.readyState === "complete") idle(); else addEventListener("load", idle);
+      ["pointerdown", "keydown"].forEach(function (ev) { addEventListener(ev, go, { once: true, passive: true }); });
+    })();
+  </script>
 </body>
 </html>

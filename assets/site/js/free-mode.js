@@ -16,6 +16,7 @@
   var KEY = "fmFreeBar", DAYS = 3;
   function closed() { try { return Date.now() - (+localStorage.getItem(KEY) || 0) < DAYS * 864e5; } catch (e) { return false; } }
   function bar() {
+    if (window.top !== window.self) return;   // کادر کرهٔ داخل «قیمت از دید آسمان»: خود صفحه نوار را دارد
     if (/^\/ad\//.test(location.pathname)) return;   // صفحهٔ آگهی: قفل‌ها خودشان دعوت می‌کنند و نوار روی قیمت می‌افتاد
     if (!window.FMFree() || root.classList.contains("is-sub") || closed() || document.querySelector(".freebar")) return;
     var d = document.createElement("aside");

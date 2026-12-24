@@ -375,7 +375,7 @@ FM.cityPicker = function (sel, onChange) {
   field.appendChild(btn);
   var panel = document.createElement("div");
   panel.className = "cpick fmx"; panel.hidden = true;
-  panel.setAttribute("data-lenis-prevent", "");   // چرخ موس فهرست شهرها را می‌برد، نه کل صفحه را
+
   var cpBack = null;
   field.appendChild(panel);
   orig.parentNode.insertBefore(field, orig.nextSibling);

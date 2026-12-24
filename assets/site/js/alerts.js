@@ -9,7 +9,7 @@
   var E = FM.esc;
   function alertSheet(html) {
     if (FM.sheet) return FM.sheet(html);   // با دکمهٔ برگشت بسته می‌شود
-    var d = document.createElement("div"); d.className = "psheet"; d.innerHTML = '<div class="psheet__box" role="dialog" aria-modal="true" data-lenis-prevent>' + html + "</div>";
+    var d = document.createElement("div"); d.className = "psheet"; d.innerHTML = '<div class="psheet__box" role="dialog" aria-modal="true">' + html + "</div>";
     d.addEventListener("click", function (e) { if (e.target === d || e.target.closest("[data-x]")) d.remove(); });
     document.body.appendChild(d); return d;
   }

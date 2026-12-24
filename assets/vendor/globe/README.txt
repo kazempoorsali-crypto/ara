@@ -1,3 +1,4 @@
-three.js r170 (MIT) — https://threejs.org
-earth-night.jpg: NASA Black Marble (public domain), via three-globe example assets (MIT)
-earth-day.jpg: NASA Blue Marble (public domain), via three-globe example assets, resized to 3072x1536
+earth-night.webp, iran-night.webp: NASA Black Marble (public domain)
+earth-day.webp, iran-day.webp: NASA Blue Marble (public domain)
+iran-*.webp = crop lng 10..100, lat 0..60
+Iran border in assets/js/globe.js: Natural Earth (public domain)
