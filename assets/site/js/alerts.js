@@ -15,8 +15,8 @@
   }
   function alertLabel(a) {
     var cities = (a.city || "").split(",").filter(Boolean).map(function (id) { return (FM.cityById(id) || {}).name || id; });
-    var prov = (FM.data.regions || []).filter(function (p) { return p.id === a.province; })[0];
-    var where = cities.length ? cities.join("، ") : prov ? "استان " + prov.name : "";
+    var ps = FM.provIds(a), prov = FM.regionLabel({ province: a.province });
+    var where = cities.length ? cities.join("، ") : prov ? (ps.length > 1 ? "استان‌های " : "استان ") + prov : "";
     var deal = { sale: "خرید", rent: "رهن و اجاره", presale: "پیش‌فروش" }[a.deal] || "";
     return [where, a.district, deal, a.max_price ? "تا " + FM.money(a.max_price) : ""].filter(Boolean).join("  |  ");
   }
@@ -43,7 +43,7 @@
       var bot = c.bot ? "@" + String(c.bot).replace(/^@/, "") : "ربات فرصت ملک";
       var can = cur.province || cur.city, where = can ? alertLabel(cur) : "";
       var items = r.items || [], n = items.length, me = FM.api.me || {};
-      var dup = can && items.some(function (a) { return (a.city || "") === (cur.city || "") && (a.district || "") === (cur.district || "") && (a.channel || "bale") === ch; });
+      var dup = can && items.some(function (a) { return (a.city || "") === (cur.city || "") && (a.city || (a.province || "") === (cur.province || "")) && (a.district || "") === (cur.district || "") && (a.channel || "bale") === ch; });
       // انتخاب پیام‌رسان فقط وقتی هر دو در دسترس است؛ ساده و کوچک
       var pick = chans.length > 1 ? '<div class="alrt__seg">' + chans.map(function (k) {
         return '<button type="button" class="' + (k === ch ? "is-on" : "") + '" data-ch="' + k + '">' + ICONS[k] + " " + NAMES[k] + (info[k].linked ? " ✓" : "") + "</button>";

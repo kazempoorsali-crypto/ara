@@ -87,6 +87,13 @@ check("ماکت رنگی نام تازه دارد", "hero/maket-rangi-day.webp" 
 for pg in ("index.html", "sky.html"):
     check(f"دکمهٔ بالای صفحه در {pg} هست", 'id="toTop"' in (ROOT / pg).read_text(encoding="utf-8"))
 
+# فیلتر منطقه: با استان(های) انتخابی فقط شهرهای همان‌ها؛ بدون استان همهٔ شهرها
+_app = (ROOT / "assets/js/app.js").read_text(encoding="utf-8")
+_dat = (ROOT / "assets/site/js/data.js").read_text(encoding="utf-8")
+check("صفحهٔ جست‌وجو: هر دو فهرست شهر با استان محدود می‌شود", _app.count("inScope(c.id)") >= 2)
+check("صفحهٔ اول و آسمان: یک فیلتر منطقهٔ مشترک", "scope().map" in _dat and all(
+    "FM.regionFilter(" in (ROOT / f"assets/site/js/{f}.js").read_text(encoding="utf-8") for f in ("gallery", "sky")))
+
 # یک ساختار: نه انتخاب طراحی، نه لایهٔ موازی، نه دادهٔ ساختگی
 front = {p: p.read_text(encoding="utf-8-sig") for p in [*ROOT.glob("*.html"), *(ROOT / "assets/js").glob("*.js"), *(ROOT / "assets/css").glob("*.css"), *(ROOT / "assets/site").rglob("*.*")]}
 bad = [p.name for p, t in front.items() if re.search(r"data-design|fmDesign|SAMPLE_LISTINGS|useSamples|name=\"design\"", t)]

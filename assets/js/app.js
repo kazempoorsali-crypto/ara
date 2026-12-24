@@ -204,7 +204,7 @@ const App = (() => {
   const skyOpts = {};
   function skyApply(m) {
     const cs = (m.cities && m.cities.length ? m.cities : m.city ? [m.city] : []);
-    const sel = cs.length ? { cities: cs } : m.province ? { provs: [m.province] } : {};
+    const sel = cs.length ? { cities: cs } : m.province ? { provs: String(m.province).split(",").filter(Boolean) } : {};
     skyOpts.sel = sel;
     skyOpts.query = m.district ? { district: m.district, dcity: m.city } : {};
     if (!live || !live.globe) { if (!webglOK() && $("#skySvg")) drawSky(DataLayer.stats, sel); return; }
@@ -465,7 +465,7 @@ const App = (() => {
           // محلهٔ انتخابی اول می‌آید و دکمهٔ «فرصت‌های بیشتر» همهٔ شهرهای انتخابی را باز می‌کند
           const base = L0.mode === "search" ? { ...(L0.opts.query || {}) } : { sort: "score" };
           delete base.pick; delete base.page;
-          go("#/s?" + toQuery({ ...base, city: sel.ids.join(","), province: "", district: d.name, dcity: d.city, focus: 1 }));
+          go("#/s?" + toQuery({ ...base, city: sel.ids.join(","), district: d.name, dcity: d.city, focus: 1 }));
         }))
         .addTo(L0.layer);
       L0.cols[d.name] = mk;
@@ -1281,7 +1281,9 @@ const App = (() => {
         e.preventDefault();
         const v = $("#sqInput").value.trim();
         if (!v) return;
-        set({ sort: F.sort, ...NLP.parseQuery(v).filters }, true);
+        const nf = NLP.parseQuery(v).filters;
+        if (nf.city) nf.province = "";   // کاربر استانی انتخاب نکرده؛ فهرست شهرها کامل بماند
+        set({ sort: F.sort, ...nf }, true);
         $("#sqInput").value = "";
       });
       $("#sort").addEventListener("change", (e) => set({ sort: e.target.value }));
@@ -1295,10 +1297,20 @@ const App = (() => {
       $("#atags").addEventListener("click", (e) => {
         const b = e.target.closest("[data-rm]"); if (!b) return;
         const [k, v] = b.dataset.rm.split(":");
-        if (v !== undefined) set({ [k]: String(F[k]).split(",").filter((x) => x !== v).join(",") });
-        else set(k === "province" ? { province: "", city: "", district: "" } : k === "city" ? { city: "", district: "" } : { [k]: "" });
+        if (k === "province") setProvs(csv(F.province).filter((x) => x !== v));
+        else if (v !== undefined) set({ [k]: String(F[k]).split(",").filter((x) => x !== v).join(",") });
+        else set(k === "city" ? { city: "", district: "" } : { [k]: "" });
       });
       update(params);
+    }
+    /* استان، دامنهٔ فهرست شهرهاست: با استان(های) انتخابی فقط شهرهای همان‌ها، بدون استان همهٔ شهرها.
+       انتخاب شهر استان را پاک نمی‌کند، مگر شهر بیرون از آن استان‌ها باشد (مثلاً از روی نقشه) */
+    const csv = (v) => String(v || "").split(",").filter(Boolean);
+    const inScope = (id) => { const ps = csv(F.province); return !ps.length || ps.includes(UI.cityOf(id)?.province); };
+    const setCities = (ids, extra) => set({ city: ids.join(","), province: ids.every(inScope) ? F.province || "" : "", district: "", ...extra });
+    function setProvs(ps) {
+      const added = ps.some((p) => !csv(F.province).includes(p));   // استان تازه: کل استان؛ حذف استان: شهرهایش هم می‌روند
+      set({ province: ps.join(","), city: added ? "" : csv(F.city).filter((c) => !ps.length || ps.includes(UI.cityOf(c)?.province)).join(","), district: "" });
     }
     function set(patch, replace = false) { F = replace ? { ...patch } : { ...F, ...patch }; go("#/s?" + toQuery(F)); }
     function applyView() {
@@ -1347,8 +1359,8 @@ const App = (() => {
       }
 
       const provChips = PROVINCES.map((p) => `<button type="button" class="chip ${provsSel.includes(p.id) ? "is-on" : ""}" data-toggle="province" data-val="${p.id}">${p.name}</button>`).join("");
-      // با انتخاب استان، فقط شهرهای همان استان(ها) نمایش داده می‌شوند (به‌علاوهٔ شهرهای از قبل انتخاب‌شده)
-      const cityChips = CITIES.filter((c) => !provsSel.length || provsSel.includes(c.province) || citiesSel.includes(c.id)).map((c) => `<button type="button" class="chip ${citiesSel.includes(c.id) ? "is-on" : ""}" data-toggle="city" data-val="${c.id}" data-prov="${c.province}">${c.name}</button>`).join("");
+      // با انتخاب استان، فقط شهرهای همان استان(ها) نمایش داده می‌شوند
+      const cityChips = CITIES.filter((c) => inScope(c.id)).map((c) => `<button type="button" class="chip ${citiesSel.includes(c.id) ? "is-on" : ""}" data-toggle="city" data-val="${c.id}" data-prov="${c.province}">${c.name}</button>`).join("");
 
       let html = dd("city", cityLabel, citiesSel.length || provsSel.length, `
         <div class="dd__label">استان</div>
@@ -1442,14 +1454,14 @@ const App = (() => {
             const cur = (F.province || "").split(",").filter(Boolean);
             const next = multi ? (cur.includes(t.dataset.val) ? cur.filter((x) => x !== t.dataset.val) : [...cur, t.dataset.val])
               : (cur.length === 1 && cur[0] === t.dataset.val ? [] : [t.dataset.val]);
-            set({ province: next.join(","), city: "", district: "" });
+            setProvs(next);
             return;
           }
           if (t.dataset.toggle === "city") {
             const cur = (F.city || "").split(",").filter(Boolean);
             const next = multi ? (cur.includes(t.dataset.val) ? cur.filter((x) => x !== t.dataset.val) : [...cur, t.dataset.val])
               : (cur.length === 1 && cur[0] === t.dataset.val ? [] : [t.dataset.val]);
-            set({ city: next.join(","), province: "", district: "" });
+            setCities(next);
             return;
           }
           if (t.dataset.prov) { set({ province: t.dataset.prov, city: "", district: "" }); return; }
@@ -1505,7 +1517,7 @@ const App = (() => {
     }
     function activeTags() {
       const t = [];
-      if (F.province) {
+      if (F.province && !F.city) {
         String(F.province).split(",").filter(Boolean).forEach((p) => {
           t.push(["province:" + p, "استان " + (UI.provOf(p)?.name || p)]);
         });
@@ -1547,18 +1559,18 @@ const App = (() => {
       if (!host) return;
       const cur = String(F.city || "").split(",").filter(Boolean);
       host.innerHTML = cur.map((c) => `<button type="button" class="atag" data-rmcity="${esc(c)}">${esc(UI.cityOf(c)?.name || c)} ${icon("x", 'width="12" aria-hidden="true"')}</button>`).join("") + `<div class="sky__add" id="skyAdd"></div>`;
-      UI.combo($("#skyAdd"), { items: CITIES.filter((c) => !cur.includes(c.id)).map((c) => ({ id: c.id, label: c.name, hint: (PROVINCES.find((p) => p.id === c.province) || {}).name })), value: null, allLabel: "افزودن شهر", placeholder: cur.length ? "افزودن شهر دیگر…" : "انتخاب شهر…",
-        onChange: ({ id }) => { if (id) set({ city: [...cur, id].join(","), province: "", district: "" }); } });
-      host.onclick = (e) => { const b = e.target.closest("[data-rmcity]"); if (b) set({ city: cur.filter((x) => x !== b.dataset.rmcity).join(","), district: "" }); };
+      UI.combo($("#skyAdd"), { items: CITIES.filter((c) => !cur.includes(c.id) && inScope(c.id)).map((c) => ({ id: c.id, label: c.name, hint: (PROVINCES.find((p) => p.id === c.province) || {}).name })), value: null, placeholder: cur.length ? "افزودن شهر دیگر…" : "انتخاب شهر…",
+        onChange: ({ id }) => { if (id) setCities([...cur, id]); } });
+      host.onclick = (e) => { const b = e.target.closest("[data-rmcity]"); if (b) setCities(cur.filter((x) => x !== b.dataset.rmcity)); };
     }
     function liveSync(changed) {
-      const sel = { cities: String(F.city || "").split(",").filter(Boolean), provs: String(F.province || "").split(",").filter(Boolean) };
+      const sel = { cities: csv(F.city), provs: F.city ? [] : csv(F.province) };
       const wide = $("#liveWide");
       if (!wide) return;
       wide.hidden = !(sel.cities.length || sel.provs.length);
       liveCities();
       if (wide.hidden) return;
-      const onCities = (ids) => set({ city: ids.join(","), province: "", district: "", dcity: "", focus: "", pick: "" });
+      const onCities = (ids) => setCities(ids, { dcity: "", focus: "", pick: "" });
       const onPick = (id) => set({ pick: id });
       const onDistricts = (names) => set({ district: names.join(","), dcity: "", focus: names.length ? 1 : "", pick: "", dq: "" });
       if (!live || live.mode !== "search" || !$("#skyGlobe")) initLive(DataLayer.stats, { mode: "search", sel, onCities, onPick, onDistricts, query: F });

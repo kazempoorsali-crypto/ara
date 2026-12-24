@@ -763,7 +763,7 @@ class Assistant:
             lines.append("هشدارهای فعال شما در تلگرام:")
             for a in mine:
                 names = "، ".join(CITY_BY_KEY[c]["name"] for c in (a.get("city") or "").split(",") if c in CITY_BY_KEY) or \
-                        (catalog.PROVINCES.get(a.get("province") or "") or {}).get("name", "")
+                        "، ".join(catalog.PROVINCES[p]["name"] for p in (a.get("province") or "").split(",") if p in catalog.PROVINCES)
                 label = ((a.get("district") + "، ") if a.get("district") else "") + names
                 lines.append(f"• {esc(label)}")
                 kb.append([{"text": f"🗑 حذف هشدار {label}"[:60], "callback_data": f"al_rm:{a['id']}"}])

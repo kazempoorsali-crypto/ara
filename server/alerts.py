@@ -90,7 +90,7 @@ class Alerts:
         if n >= cap:
             raise ValueError(f"حداکثر {_fa(cap)} هشدار فعال می‌توانید داشته باشید؛ یکی را حذف کنید")
         clean = lambda k, m=80: str(data.get(k) or "").strip()[:m]
-        city, prov = clean("city", 200), clean("province")
+        city, prov = clean("city", 200), clean("province", 400)
         if not (city or prov):
             raise ValueError("برای هشدار دست‌کم یک استان یا شهر انتخاب کنید")
         try:
