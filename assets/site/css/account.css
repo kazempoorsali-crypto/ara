@@ -1061,9 +1061,6 @@ body.adv-open #chatFab, body.adv-open .totop { visibility: hidden; }
 .hscroll.is-free .hscroll__pin { height: auto !important; }
 .hscroll.is-free .hscroll__track { overflow-x: auto; scroll-snap-type: x proximity; transform: none !important; scrollbar-width: thin; cursor: grab; overscroll-behavior-x: contain; }
 .hscroll.is-free .hscroll__track .hcard { scroll-snap-align: start; }
-.hscroll__nav { display: flex; gap: .4rem; }
-.hscroll__nav button { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line); background: var(--glass, rgba(127,127,127,.08)); color: inherit; font-size: 1.4rem; line-height: 1; cursor: pointer; }
-.hscroll__nav button:hover { border-color: var(--gold); }
 .masonry-wrap .ncard.is-offset, .ncard.is-offset { margin-top: 0; }
 
 /* سود خرید روی کارت (درشت و روشن) و دکمهٔ بازکردن قفل */
@@ -1206,3 +1203,29 @@ body.adv-open #chatFab, body.adv-open .totop { visibility: hidden; }
 @media (hover: hover) { .fmx .btn--hot:hover, .fmx.btn--hot:hover { background: linear-gradient(180deg, #f7da8a, #dcae30 60%, #cfa024); color: #14241c; } }
 .fmx .btn--hot:active, .fmx.btn--hot:active { transform: translateY(3px); box-shadow: inset 0 2px 5px rgba(0,0,0,.25), 0 1px 0 #9c7411; }
 .fmx.panel-card, .fmx .panel-card, .fmx .empty { box-shadow: var(--d3); }
+
+/* نوار شکارها: کارت‌های کوچک‌تر و یک فلش در هر طرف */
+.hscroll__rail { position: relative; padding-inline: 8.6rem; }   /* فلش‌ها کنار کارت‌اند تا زیر دکمهٔ «بالای صفحه» نروند */
+.hscroll.is-free .hscroll__track { direction: rtl; gap: 1rem; padding: .8rem .8rem 2rem; }
+.hscroll.is-free .hscroll__track .hcard { width: clamp(190px, 16vw, 250px); border-radius: 16px; overflow: hidden; box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 3px 0 rgba(88,72,32,.16), 0 10px 14px -8px rgba(0,0,0,.35); }
+.hscroll__track .hcard img { border: 0; border-radius: 0; box-shadow: none; }
+[data-theme="dark"] .hscroll__track .hcard { background: var(--panel); border: 1px solid var(--line); }
+.hscroll.is-free .hscroll__track .hcard--head { min-width: 0; width: 150px; }
+.hcard b { font-size: .95rem; line-height: 1.7; }
+.hcard figcaption { padding: .6rem .7rem .8rem; }
+.hscroll__arrow { position: absolute; top: calc(50% - 26px); z-index: 4; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #14241c;
+  background: linear-gradient(180deg, #f3d073, #d5a626 60%, #c99a1d); border: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 4px 0 #9c7411, 0 14px 22px -10px rgba(0,0,0,.45); transition: transform .15s, opacity .25s; }
+.hscroll__arrow svg { width: 22px; height: 22px; }
+.hscroll__arrow--right { right: 5.2rem; } .hscroll__arrow--left { left: 5.2rem; }
+.hscroll__arrow:active { transform: translateY(3px); box-shadow: inset 0 2px 5px rgba(0,0,0,.25), 0 1px 0 #9c7411; }
+.hscroll__arrow:disabled { opacity: .3; cursor: default; }
+.hscroll__rail.is-fit { padding-inline: 1rem; } .hscroll__rail.is-fit .hscroll__arrow { display: none; }
+@media (max-width: 860px) {
+  .hscroll__rail, .hscroll__rail.is-fit { padding-inline: .9rem; }
+  .hscroll.is-free .hscroll__track .hcard { width: min(56vw, 220px); }
+  .hscroll.is-free .hscroll__track .hcard--head { width: 130px; }
+  .hscroll__arrow { width: 40px; height: 40px; top: 60px; } .hscroll__arrow svg { width: 19px; height: 19px; }
+  .hscroll__arrow--right { right: .35rem; } .hscroll__arrow--left { left: .35rem; }
+  .hscroll__arrow:disabled { opacity: 0; pointer-events: none; }
+}
+@media (max-width: 860px) { .totop.is-over { opacity: 0; pointer-events: none; } }

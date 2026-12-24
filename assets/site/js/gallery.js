@@ -542,15 +542,32 @@
   /* رادار کاهش قیمت: همیشه نوار افقی آزاد (کشیدن، چرخ موس افقی، دکمه‌های قبلی/بعدی)؛ اسکرول عمودی صفحه هرگز قفل نمی‌شود */
   (function hNav() {
     var box = document.querySelector("[data-hscroll]"); if (!box || !htrack) return;
-    var head = box.querySelector(".hscroll__head");
-    var nav = document.createElement("div"); nav.className = "hscroll__nav";
-    nav.innerHTML = '<button type="button" aria-label="قبلی" data-hs="-1">›</button><button type="button" aria-label="بعدی" data-hs="1">‹</button>';
-    (head || box).appendChild(nav);
-    nav.addEventListener("click", function (e) {
-      var b = e.target.closest("[data-hs]"); if (!b) return;
-      var step = Math.max(260, htrack.clientWidth * 0.8) * (+b.dataset.hs);
-      htrack.scrollBy({ left: -step, behavior: "smooth" });   // راست‌به‌چپ: «بعدی» به سمت چپ
-    });
+    /* یک فلش در هر طرف نوار؛ راست‌به‌چپ است: چپ «بعدی»، راست «قبلی» */
+    var rail = document.createElement("div"); rail.className = "hscroll__rail";
+    htrack.parentNode.insertBefore(rail, htrack); rail.appendChild(htrack);
+    var arrow = function (dir, label, d) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "hscroll__arrow hscroll__arrow--" + dir; b.setAttribute("aria-label", label);
+      b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
+      b.addEventListener("click", function () { htrack.scrollBy({ left: Math.max(220, htrack.clientWidth * 0.8) * (dir === "left" ? -1 : 1), behavior: "smooth" }); });
+      rail.appendChild(b); return b;
+    };
+    var right = arrow("right", "قبلی", "m9 5 7 7-7 7"), left = arrow("left", "بعدی", "m15 5-7 7 7 7");
+    /* در ابتدا و انتهای نوار، فلش همان طرف خاموش می‌شود؛ اگر همه جا شوند هر دو پنهان‌اند */
+    var raf = 0, sync = function () {
+      raf = 0;
+      var max = htrack.scrollWidth - htrack.clientWidth, x = Math.abs(htrack.scrollLeft);
+      rail.classList.toggle("is-fit", max < 8);
+      right.disabled = x < 20; left.disabled = x > max - 20;
+    };
+    var ask = function () { if (!raf) raf = requestAnimationFrame(sync); };
+    htrack.addEventListener("scroll", ask, { passive: true });
+    addEventListener("resize", ask, { passive: true });
+    if ("MutationObserver" in window) new MutationObserver(ask).observe(htrack, { childList: true });
+    ask();
+    /* گوشی: تا وقتی نوار هم‌ارتفاع دکمهٔ «بالای صفحه» است، آن دکمه کنار می‌رود تا روی کارت و فلش نیفتد */
+    var top = document.getElementById("toTop");
+    if (top && "IntersectionObserver" in window) new IntersectionObserver(function (es) { top.classList.toggle("is-over", es[es.length - 1].isIntersecting); }, { rootMargin: "-56% 0px -32% 0px" }).observe(rail);
     var down = false, sx = 0, sl = 0, moved = false;
     htrack.addEventListener("pointerdown", function (e) { if (e.pointerType !== "mouse") return; down = true; moved = false; sx = e.clientX; sl = htrack.scrollLeft; });
     addEventListener("pointermove", function (e) { if (!down) return; var dx = e.clientX - sx; if (Math.abs(dx) > 4) moved = true; htrack.scrollLeft = sl - dx; });
