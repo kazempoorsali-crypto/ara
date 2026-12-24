@@ -70,18 +70,16 @@ from store import Store  # noqa: E402
 from valuation import DEFAULT_THRESHOLDS  # noqa: E402
 
 DEFAULT_SITE = {"name": "فرصت ملک", "tagline": "ارزش واقعی ملک، محله به محله", "about": "", "email": "",
-                # طراحی سایت: classic (قبلی) یا new (طراحی سینمایی تازه)؛ پیش‌نمایش برای خود مالک با ?design=new
-                "design": "classic",
                 # ویدیوی معرفی صفحهٔ اول (پیوند آپارات، یوتیوب یا فایل mp4)؛ با تغییر پیوند در پنل، ویدیوی سایت عوض می‌شود
                 "video_url": "", "video_title": "فرصت ملک در یک نگاه", "video_desc": "",
                 # چند ویدیو: [{url, title, desc, on}]؛ برای هر بازدید یکی از ویدیوهای فعال به‌تصادف نمایش داده می‌شود
                 "videos": []}
 # contact_mode: none = هیچ شماره‌ای نشان داده نمی‌شود؛ owner = فقط شمارهٔ آگهی‌های شخصی (مالک)؛ all = شمارهٔ هر آگهی‌دهنده
-DEFAULT_DISPLAY = {"show_samples": True, "contact_mode": "none", "show_address": True}
+DEFAULT_DISPLAY = {"contact_mode": "none", "show_address": True}
 # اطلاعاتی که فقط مالک سایت می‌تواند بدهد؛ تا خالی است، جمله یا سطر مربوط در سایت نمایش داده نمی‌شود
 DEFAULT_OWNER = {"support_url": "", "support_label": "", "legal_name": "", "refund_text": "", "enamad_url": ""}
 PUBLIC_DIRS = ("assets",)
-PUBLIC_FILES = ("index.html", "app.html", "sky.html", "property.html", "account.html", "admin.html", "favicon.svg", "manifest.webmanifest")
+PUBLIC_FILES = ("index.html", "app.html", "sky.html", "account.html", "admin.html", "favicon.svg", "manifest.webmanifest")
 SESSIONS: dict[str, float] = {}
 LOGIN_FAILS: dict[str, list] = {}
 LOCKED_FIELDS = ("url", "token")
@@ -392,7 +390,7 @@ class App:
         s, b = self.store, self.billing
         return {
             "mode": "server",
-            "site": {**DEFAULT_SITE, **(s.get_setting("site") or {})},
+            "site": {k: v for k, v in {**DEFAULT_SITE, **(s.get_setting("site") or {})}.items() if k != "design"},
             "display": {k: v for k, v in {**DEFAULT_DISPLAY, **(s.get_setting("display") or {})}.items() if k != "contact_mode"},
             "free_mode": b.free_mode(), "plans": b.plans(), "payable": b.payable() and not b.free_mode(), "test_payments": b.cfg()["test_mode"],
             "free_preview": int(b.cfg().get("free_preview") or 0),
@@ -616,12 +614,10 @@ class Handler(BaseHTTPRequestHandler):
             return re.sub(r"\W", "", VERSION.split("|")[0])
 
     def page_html(self, data: bytes) -> bytes:
-        """صفحهٔ اصلی با نسخهٔ فایل‌ها و طراحی انتخاب‌شده در پنل (بدون پرش ظاهر هنگام بارگذاری)."""
-        data = self.versioned(data)
-        site = self.app.store.get_setting("site") or {}
-        if site.get("design") == "new":
-            data = data.replace(b'<html lang="fa" dir="rtl">', b'<html lang="fa" dir="rtl" data-design="new" data-design-src="site">', 1)
-        return data
+        """قالب app.html با نسخهٔ فایل‌ها و تنظیمات و آمار سایت (یک رفت‌وبرگشت کمتر؛ اسکریپت‌ها منتظر شبکه نمی‌مانند)."""
+        boot = sitepage.cached("app-boot", 60, lambda: {"config": self.app.public_config(False), "stats": sitepage.stats(self.app.store)})
+        js = json.dumps(boot, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+        return self.versioned(data).replace(b"<!--APP_BOOT-->", f"<script>window.APP_BOOT={js};</script>".encode(), 1)
 
     def mark_free(self, html: str) -> str:
         """حالت رایگان: نشانهٔ is-free روی <html> تا متن‌ها از همان اول «عضویت رایگان» باشند، نه «خرید اشتراک»."""
@@ -748,27 +744,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_text(xml[msm.group(1) or "index"], "application/xml; charset=utf-8")
             # صفحه‌های سایت اصلی: دادهٔ واقعی (آمار، محله‌ها، فرصت‌ها) در خود HTML گذاشته می‌شود
             SITE_PAGES = {"/": ("index.html", "home"), "/index.html": ("index.html", "home"),
-                          "/sky.html": ("sky.html", "sky"), "/property.html": ("property.html", "property"),
-                          "/maghale/asansor-arzesh": ("floors.html", "article")}
-            # صفحهٔ هر آگهی همان صفحهٔ کامل سایت قبلی است (مشخصات، ارزش‌گذاری، نمودارها، نمایشگر عکس)
-            if url.path == "/property.html" and qs.get("id"):
-                return self.redirect("/ad/" + urllib.parse.quote(qs["id"]))
-            mad = None
-            if url.path in SITE_PAGES or mad:
-                fname, page = SITE_PAGES[url.path] if not mad else ("property.html", "property")
-                if mad:
-                    qs = {**qs, "id": mad.group(1)}
+                          "/sky.html": ("sky.html", "sky"), "/maghale/asansor-arzesh": ("floors.html", "article")}
+            if url.path == "/property.html":   # نشانی قدیمی آگهی؛ صفحهٔ آگهی فقط /ad/… است
+                return self.redirect("/ad/" + urllib.parse.quote(qs["id"]) if qs.get("id") else "/")
+            if url.path in SITE_PAGES:
+                fname, page = SITE_PAGES[url.path]
                 ua = self.headers.get("user-agent") or ""
-                anon_home = page == "home" and not mad and not re.search(r"(?:^|;\s*)fy_t=", self.headers.get("cookie") or "")
+                anon_home = page == "home" and not re.search(r"(?:^|;\s*)fy_t=", self.headers.get("cookie") or "")
                 if anon_home:
                     # صفحهٔ اول مهمان: ۳۰ ثانیه کش (کهنه فوراً برمی‌گردد و در پس‌زمینه تازه می‌شود)
                     bot = bool(re.search(r"bot|crawl|spider|slurp|lighthouse|pagespeed|headless|gtmetrix|preview", ua, re.I))
-                    body = sitepage.cached(f"home-html|{self.base_url()}|{int(bot)}", 30, lambda: self.site_body(fname, page, qs, mad, url))
+                    body = sitepage.cached(f"home-html|{self.base_url()}|{int(bot)}", 30, lambda: self.site_body(fname, page, qs, url))
                 else:
-                    body = self.site_body(fname, page, qs, mad, url)
-                if body is None:
-                    return self.send_text("<!doctype html><meta charset=utf-8><title>یافت نشد</title><p>این آگهی پیدا نشد. <a href='/'>صفحهٔ اصلی</a></p>",
-                                          "text/html; charset=utf-8", status=404, cache="no-cache")
+                    body = self.site_body(fname, page, qs, url)
                 return self.send_text(body, "text/html; charset=utf-8", cache="private, no-cache")
             if url.path.startswith("/ad/") and not re.search(r"(?:^|;\s*)fy_t=", self.headers.get("cookie") or ""):
                 # صفحهٔ آگهی برای مهمان (بدون کوکی ورود): ۳۰ ثانیه کش تا بازدید هم‌زمان یک آگهی، صفحه را چندبار نسازد
@@ -1182,11 +1170,9 @@ class Handler(BaseHTTPRequestHandler):
             return ("redirect", urllib.parse.quote(p["redirect"], safe="/"))
         return ("ok", self.render_page(p, url, pu))
 
-    def site_body(self, fname, page, qs, mad, url):
-        """HTML کامل یکی از صفحه‌های سایت با دادهٔ واقعی تزریق‌شده؛ None یعنی آگهی پیدا نشد."""
+    def site_body(self, fname, page, qs, url):
+        """HTML کامل یکی از صفحه‌های سایت با دادهٔ واقعی تزریق‌شده."""
         data = sitepage.boot(self, page, qs)
-        if page == "property" and mad and not data.get("property"):
-            return None
         body = sitepage.inject(self.versioned((ROOT / fname).read_bytes()), data).decode()
         # فهرست محله‌ها فایل جدا و ماندگار در کش، درست پیش از data.js (پس از نمایش صفحه)
         body = body.replace('<script src="/assets/site/js/data.js', f'<script src="/boot/regions.js?v={sitepage.regions_js(self.app)[0]}"></script>\n  <script src="/assets/site/js/data.js', 1)
@@ -1209,8 +1195,7 @@ class Handler(BaseHTTPRequestHandler):
         # سربرگ سئو (عنوان، توضیح، پیوند متعارف، دادهٔ ساختاریافته) و متن کامل برای خزنده‌ها و دستیارهای هوش مصنوعی؛
         # متن برای کاربر جمع است و با یک کلیک باز می‌شود
         # صفحهٔ «قیمت از دید آسمان» عنوان و پیوند متعارف خودش را دارد (نه سئوی صفحهٔ اصلی)
-        sp = (sitepage.cached("seo-home|" + self.base_url(), 120, lambda: seo.page(self.app, self.base_url(), "/")) if page == "home"
-              else seo.page(self.app, self.base_url(), url.path if mad else "") if page not in ("sky", "article") else None)
+        sp = (sitepage.cached("seo-home|" + self.base_url(), 120, lambda: seo.page(self.app, self.base_url(), "/")) if page == "home" else None)
         if page == "article":
             ar = self.app.store.q("SELECT * FROM articles WHERE slug='asansor-arzesh'", one=True)
             vid = seo.article_video(dict(ar) if ar else {}, "آسانسور ارزش")
@@ -1225,7 +1210,7 @@ class Handler(BaseHTTPRequestHandler):
         if sp:
             body = seo.render(body, {**sp, "hash": ""}, VERSION)
             fold = (f'<section class="seo-text" id="seoText"><div class="wrap"><details class="seo-fold"><summary>'
-                    f'{"دربارهٔ بازار ملک و فرصت‌های امروز" if page == "home" else "خلاصهٔ تحلیل این آگهی"}'
+                    'دربارهٔ بازار ملک و فرصت‌های امروز'
                     f'<small>برای خواندن کامل بزنید</small></summary><div class="seo-fold__body">{sp["body"]}</div></details></div></section>\n')
             body = body.replace('<footer class="foot', fold + '    <footer class="foot', 1)
         return body

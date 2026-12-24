@@ -715,16 +715,10 @@
         </div>
         <p class="hint"><a href="/#video" target="_blank" rel="noopener">دیدن بخش ویدیو در سایت ↗</a> (با هر بار تازه کردن صفحه ممکن است ویدیوی دیگری بیاید)</p>
       </div>
-      <div class="panel"><h2>طراحی سایت</h2>
-        <div class="grid2"><label class="field"><span>طراحی فعال برای همهٔ بازدیدکنندگان</span><select class="select" name="design">
-          <option value="classic" ${s.design !== "new" ? "selected" : ""}>طراحی قبلی</option>
-          <option value="new" ${s.design === "new" ? "selected" : ""}>طراحی سینمایی تازه</option></select></label></div>
-        <p class="hint">پیش از روشن کردن برای همه، طراحی تازه را خودتان ببینید: <a href="/?design=new" target="_blank" rel="noopener">پیش‌نمایش طراحی تازه</a> · <a href="/?design=classic" target="_blank" rel="noopener">بازگشت به طراحی قبلی در این مرورگر</a>. پیش‌نمایش فقط در مرورگر خود شما می‌ماند. هر دو تم روشن و تیره پشتیبانی می‌شوند و روی سیستم‌ها و گوشی‌های ضعیف، جلوه‌های سنگین خودکار خاموش می‌شوند.</p></div>
       <div class="panel"><h2>منبع نقشه (اختیاری)</h2>
         <p class="hint">نقشه از طریق سرور خود سایت و با چند منبع پشتیبان (OpenStreetMap و منابع ماهواره‌ای) نمایش داده و ذخیره می‌شود. اگر از یک سرویس نقشهٔ ایرانی مثل Map.ir کلید گرفته‌اید، نشانی کاشی‌اش را این‌جا بگذارید تا همیشه اول از همان گرفته شود (سریع‌تر در ایران و مستقل از اینترنت بین‌الملل). نشانی باید {z}، {x} و {y} داشته باشد؛ کلید را داخل خود نشانی بگذارید.</p>
         <div class="grid2"><label class="field"><span>نقشهٔ خیابان</span><input class="input input--ltr" id="tileStreet" value="${esc((S.tiles || {}).street || "")}" placeholder="https://…/{z}/{x}/{y}.png?x-api-key=…"></label>
         <label class="field"><span>نقشهٔ ماهواره‌ای</span><input class="input input--ltr" id="tileSat" value="${esc((S.tiles || {}).sat || "")}" placeholder="https://…/{z}/{x}/{y}.jpg"></label></div></div>
-      <div class="panel"><h2>نمایش</h2><label class="switch"><input type="checkbox" id="showSamples" ${S.display_full.show_samples ? "checked" : ""}><i></i>نمایش آگهی‌های نمونه تا وقتی آگهی واقعی دریافت نشده</label></div>
       <div class="panel"><h2>اطلاعات تماس آگهی برای مشترکان</h2>
         <label class="field"><span>شمارهٔ تلفن آگهی</span><select class="select" id="contactMode">
           <option value="none" ${S.display_full.contact_mode === "none" ? "selected" : ""}>نمایش داده نشود</option>
@@ -763,7 +757,7 @@
       data.video_url = (data.videos.find((v) => v.on) || {}).url || "";   // سازگاری با نسخه‌های قبلی
       const owner = Object.fromEntries(["support_url", "support_label", "legal_name", "enamad_url", "refund_text"].map((k) => [k, $("#o_" + k).value.trim()]));
       ["support_url", "support_label", "legal_name", "enamad_url", "refund_text"].forEach((k) => delete data[k]);
-      try { await api("admin/settings", { tiles: { street: $("#tileStreet").value.trim(), sat: $("#tileSat").value.trim() }, site: data, owner, display: { show_samples: $("#showSamples").checked, contact_mode: $("#contactMode").value, show_address: $("#showAddress").checked } }); toast("ذخیره شد"); S = await api("admin/state"); } catch (err) { toast(err.message); }
+      try { await api("admin/settings", { tiles: { street: $("#tileStreet").value.trim(), sat: $("#tileSat").value.trim() }, site: data, owner, display: { contact_mode: $("#contactMode").value, show_address: $("#showAddress").checked } }); toast("ذخیره شد"); S = await api("admin/state"); } catch (err) { toast(err.message); }
     });
   }
 

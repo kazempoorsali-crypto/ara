@@ -1,5 +1,5 @@
 import re
-"""دادهٔ آغازین صفحه‌های سایت (index / sky / property) که سرور در خود HTML می‌گذارد.
+"""دادهٔ آغازین صفحه‌های سایت (index / sky) که سرور در خود HTML می‌گذارد.
 
 همهٔ عددها از پایگاه داده و موتور ارزش‌گذاری می‌آیند؛ اگر داده‌ای نباشد، فیلد خالی می‌ماند
 و صفحه آن بخش را پنهان می‌کند (هیچ عدد ساختگی‌ای ساخته نمی‌شود).
@@ -330,15 +330,6 @@ def boot(handler, page, qs):
         data["properties"] = [{**x, "description": (x.get("description") or "")[:240], "images": (x.get("images") or [])[:5]} for x in props]
         # تعداد نمونه‌های باز ویترین (از تنظیمات پرداخت) برای بنر شفافیت بازه‌ها
         data["free_preview"] = int(app.billing.cfg().get("free_preview") or 0)
-    if page == "property":
-        lid = (qs.get("id") or "").strip()
-        d = app.store.get(lid) if lid else None
-        if d and not d.get("hidden"):
-            d["verdict"] = app.store.verdict(d)
-            d["history"] = app.store.history(d["id"])
-            d["similar"] = [_trim(handler.gate(dict(x), None)) for x in handler.similar(d)]
-            data["market"] = market_of(app.store, d)
-            data["property"] = _trim(handler.gate(d, None, full=True))
     return data
 
 

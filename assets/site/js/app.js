@@ -211,7 +211,7 @@
     /* اگر #main در صفحه نبود (مثل sky)، بقیهٔ initNav نباید بمیرد */
     var mainEl = document.getElementById("main");
     mainEl && mainEl.addEventListener("click", function (e) {
-      var card = e.target.closest("a.dcard, a.ncard, a.hcard, .msg-card, a[href^='/property.html']");
+      var card = e.target.closest("a.dcard, a.ncard, a.hcard, .msg-card");
       if (card) {
         try { sessionStorage.setItem("fmScroll:" + location.pathname, String(Math.round(window.scrollY))); } catch (err) {}
       }

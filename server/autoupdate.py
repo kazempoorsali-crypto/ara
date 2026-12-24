@@ -21,27 +21,34 @@ def _git(root, *args, timeout=90):
     return r.stdout.strip()
 
 
-def _branch(root):
-    try:
-        _git(root, "remote", "set-head", "origin", "-a", timeout=60)
-    except Exception:  # noqa: BLE001
-        pass
-    try:
-        return _git(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").split("/", 1)[1]
-    except Exception:  # noqa: BLE001
-        return _git(root, "rev-parse", "--abbrev-ref", "HEAD")
+def _remote(root):
+    """نام شاخهٔ پیش‌فرض گیت‌هاب و آخرین کامیت آن، فقط با یک پرسش چندکیلوبایتی (بدون دریافت چیزی)."""
+    br = sha = ""
+    for ln in _git(root, "ls-remote", "--symref", "origin", "HEAD", timeout=60).splitlines():
+        left, _, name = ln.partition("\t")
+        if name.strip() == "HEAD":
+            if left.startswith("ref: refs/heads/"):
+                br = left[len("ref: refs/heads/"):].strip()
+            else:
+                sha = left.strip()
+    if not br or not sha:
+        raise RuntimeError("شاخهٔ پیش‌فرض گیت‌هاب خوانده نشد")
+    return br, sha
 
 
 def check(root, apply=True) -> bool:
     """True یعنی نسخهٔ تازه نصب شد و باید برنامه دوباره راه بیفتد."""
     with _lock:
         STATE["last_check"] = int(time.time())
-        _git(root, "fetch", "--prune", "-q", "origin")
-        br = _branch(root)
-        local, remote = _git(root, "rev-parse", "HEAD"), _git(root, "rev-parse", f"origin/{br}")
+        local = _git(root, "rev-parse", "HEAD")
+        br, remote = _remote(root)
         STATE.update(branch=br, local=local[:7], remote=remote[:7], last_error="")
         if local == remote or not apply or remote == STATE.get("bad"):
             return False
+        # فقط همین یک شاخه گرفته می‌شود (نه همهٔ شاخه‌ها) و روی اینترنت کند تا ۱۰ دقیقه مهلت دارد
+        _git(root, "fetch", "-q", "--no-tags", "origin", f"+refs/heads/{br}:refs/remotes/origin/{br}", timeout=600)
+        remote = _git(root, "rev-parse", f"origin/{br}")
+        STATE["remote"] = remote[:7]
         _git(root, "checkout", "-q", "-B", br, f"origin/{br}")
         _git(root, "reset", "-q", "--hard", f"origin/{br}")
         try:  # نسخهٔ خراب نصب نشود: اگر فایلی از سرور ترجمه نشد، به نسخهٔ قبلی برمی‌گردیم

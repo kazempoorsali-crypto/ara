@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <script src="/assets/site/js/theme-auto.js"></script>
   <script>
-    /* طراحی (پیش‌نمایش ?design=new فقط در همین مرورگر) و حالت سبک برای سیستم‌های ضعیف، پیش از نقاشی صفحه */
+    /* مسیرها، تم مشترک و حالت سبک برای سیستم‌های ضعیف، پیش از نقاشی صفحه */
     (function () {
       // صفحهٔ اصلی سایت اکنون «/» است؛ این صفحه فقط موتور جست‌وجو، نقشه، بازار و پشتیبانی است
       // حالت جاسازی (کره و نقشهٔ صفحهٔ «قیمت از دید آسمان»): بدون سربرگ و پانویس؛ پیوندها در صفحهٔ اصلی باز می‌شوند
@@ -23,27 +23,25 @@
           try { window.top.location.href = m ? "/ad/" + m[1] : "/app.html" + h; } catch (e) { location.href = "/app.html" + h; }
         });
       }
+      // حساب، فاکتور و بازیابی رمز فقط یک صفحه دارند: account.html
+      function toAccount() {
+        var h = location.hash, m = h.match(/^#\/invoice\/([^?]+)/);
+        if (m) { location.replace("/account.html?invoice=" + m[1]); return true; }
+        if (/^#\/(account|reset)\b/.test(h)) { location.replace("/account.html" + (h.indexOf("?") > -1 ? h.slice(h.indexOf("?")) : "")); return true; }
+        return false;
+      }
+      if (toAccount()) return;
+      addEventListener("hashchange", toAccount);
       var onApp = location.pathname === "/app.html";
       if (onApp && (!location.hash || location.hash === "#/" || location.hash === "#")) { location.replace("/"); return; }
       if (!location.hash && /^\/ad\/([^/?#]+)/.test(location.pathname)) { try { history.replaceState(null, "", "/app.html#/ad/" + location.pathname.split("/ad/")[1]); } catch(e){} }
       addEventListener("hashchange", function () { if (location.hash === "#/" || (!location.hash && location.pathname === "/app.html")) location.href = "/"; });
       // تم مشترک با صفحه‌های تازه (کلید fmTheme)
       try { var ft = window.FMTheme ? FMTheme.current() : localStorage.getItem("fmTheme"); if (ft === "light" || ft === "dark") localStorage.setItem("ara:theme_v2", JSON.stringify(ft)); } catch (e) {}
-      var r = document.documentElement, d = null, q = new URLSearchParams(location.search).get("design");
-      try { if (q === "new" || q === "classic") localStorage.setItem("fmDesign", q); d = localStorage.getItem("fmDesign"); } catch (e) { d = q; }
-      if (d === "classic") r.removeAttribute("data-design"); else r.setAttribute("data-design", "new");   // طراحی تازه پیش‌فرض است
+      var r = document.documentElement;
       var n = navigator, c = n.connection || {};
       if ((n.deviceMemory && n.deviceMemory <= 2) || (n.hardwareConcurrency && n.hardwareConcurrency <= 2) || c.saveData || /(^|-)2g/.test(c.effectiveType || "") ||
           matchMedia("(prefers-reduced-motion: reduce)").matches) r.classList.add("lite");
-      // نقشهٔ کرهٔ صفحهٔ اصلی (روز یا شب، بسته به تم) از همان ابتدا بارگذاری می‌شود تا کره سریع‌تر ظاهر شود
-      if (location.pathname === "/" && (!location.hash || location.hash === "#/")) {
-        var dark = false; try { dark = JSON.parse(localStorage.getItem("ara:theme_v2") || '"light"') === "dark"; } catch (e) {}
-        var webp = false; try { webp = document.createElement("canvas").toDataURL("image/webp").indexOf("data:image/webp") === 0; } catch (e) {}
-        var tone = dark ? "night" : "day", ext = webp ? ".webp" : ".jpg", small = innerWidth < 760 || r.classList.contains("lite");
-        var pre = function (href, cors) { var l = document.createElement("link"); l.rel = "preload"; l.as = "image"; if (cors) l.crossOrigin = "anonymous"; l.href = href; document.head.appendChild(l); };
-        pre("/assets/vendor/globe/earth-" + tone + "-1024" + ext, false);   // تصویر آنی کره
-        pre("/assets/vendor/globe/earth-" + tone + (small && webp ? "-2048.webp" : ext), true);
-      }
     })();
   </script>
   <!-- پیش‌بارگذاری صفحه‌های محتمل بعدی: با رفتن موس روی پیوند، صفحه از قبل ساخته می‌شود تا با کلیک فوراً باز شود -->
@@ -56,8 +54,6 @@
   <link rel="preload" href="/assets/fonts/Vazirmatn-fa.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css" />
   <link rel="stylesheet" href="assets/css/style.css" />
-  <link rel="stylesheet" href="assets/css/cine.css" />
-  <link rel="stylesheet" href="assets/css/v2.css" />
   <link rel="stylesheet" href="/assets/site/css/share.css?v=1792938785" />
   <style>
     html.embed .top, html.embed .dock, html.embed .foot, html.embed #aiFab, html.embed #ai, html.embed .seo-text, html.embed .mcta { display: none !important; }
@@ -76,7 +72,7 @@
     <a href="#/s?sort=score&opp=1" data-dock="s"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l5-6 4 3 7-8"/><path d="M15 6h5v5"/></svg><span>فرصت‌ها</span></a>
     <a href="#/market" data-dock="market"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>بازار</span></a>
     <a href="#/saved" data-dock="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.6-4.6-9.4-9.4C1.4 7.9 3.5 4.5 7 4.5c2 0 3.4 1 5 3 1.6-2 3-3 5-3 3.5 0 5.6 3.4 4.4 6.6-1.8 4.8-9.4 9.4-9.4 9.4z"/></svg><span>ذخیره</span></a>
-    <a href="#/account" data-dock="account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>حساب</span></a>
+    <a href="/account.html" data-dock="account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>حساب</span></a>
   </nav>
   <div id="demoBar" class="demo-bar" hidden style="display:none!important"></div>
 
@@ -115,7 +111,7 @@
           <svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
           <svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         </button>
-        <a class="btn btn--ink" id="accountBtn" href="#/account">
+        <a class="btn btn--ink" id="accountBtn" href="/account.html">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span id="accountLabel">ورود و اشتراک</span>
         </a>
       </div>
@@ -150,7 +146,7 @@
           <li><a href="/about">دربارهٔ فرصت ملک</a></li>
         </ul></div>
         <div><h4>حساب و راهنما</h4><ul>
-          <li><a href="#/account">ورود و اشتراک</a></li>
+          <li><a href="/account.html">ورود و اشتراک</a></li>
           <li><a href="#/saved">ذخیره‌شده‌ها</a></li>
           <li><a href="#/faq">پرسش‌ها و پاسخ‌ها</a></li>
           <li><a href="#/tools">ارزیابی ملک و ابزارها</a></li>
@@ -187,18 +183,16 @@
   <dialog class="dlg" id="dlg"><div class="dlg__body" id="dlgBody"></div></dialog>
   <div class="toast" id="toast" role="status"></div>
 
+  <!--APP_BOOT-->
   <script src="assets/vendor/leaflet/leaflet.js"></script>
   <script src="assets/js/data.js"></script>
   <script src="assets/js/nlp.js"></script>
   <script src="/assets/site/js/free-mode.js?v=1"></script>
   <script src="assets/js/api.js"></script>
   <script src="assets/js/ui.js"></script>
-  <script src="assets/js/ribbons.js"></script>
   <script src="/assets/site/js/price-sheet.js" defer></script>
   <script src="assets/js/app.js"></script>
   <script src="/assets/site/js/share-kit.js?v=1792938785"></script>
   <script src="/assets/site/js/poster.js?v=1792938785"></script>
-  <script src="assets/js/cine.js"></script>
-  <script src="assets/js/fx.js"></script>
 </body>
 </html>

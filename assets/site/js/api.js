@@ -25,13 +25,15 @@ FM.api = (function () {
   }
   // سقف زمانی هر درخواست ۱۲ ثانیه (ارسال عکس ۶۰ ثانیه)؛ پس از آن پیام «دوباره امتحان کنید» نشان داده می‌شود
   FM.SLOW_MSG = "ارتباط با سرور کند است؛ دوباره امتحان کنید";
+  // خواندن‌ها (GET) روی اینترنت ناپایدار یک بار دیگر خودکار فرستاده می‌شوند؛ ارسال‌ها (پرداخت، ثبت‌نام) هرگز
+  function once(url, opt, ms) {
+    var ac = new AbortController(), t = setTimeout(function () { ac.abort(); }, ms);
+    return fetch(url, Object.assign({}, opt, { signal: ac.signal })).then(function (r) { clearTimeout(t); return r; }, function (e) { clearTimeout(t); throw e; });
+  }
   function tfetch(url, opt) {
-    if (typeof AbortController === "undefined") return fetch(url, opt);
-    var ac = new AbortController(), big = typeof opt.body === "string" && opt.body.length > 200000;
-    var t = setTimeout(function () { ac.abort(); }, big ? 60000 : 12000);
-    opt.signal = ac.signal;
-    return fetch(url, opt).then(function (r) { clearTimeout(t); return r; },
-      function (e) { clearTimeout(t); throw (e && e.name === "AbortError") ? new Error(FM.SLOW_MSG) : e; });
+    var big = typeof opt.body === "string" && opt.body.length > 200000, p = once(url, opt, big ? 60000 : 12000);
+    if (!opt.method) p = p.catch(function () { return once(url, opt, 20000); });
+    return p.catch(function (e) { throw (e && e.name === "AbortError") ? new Error(FM.SLOW_MSG) : e; });
   }
   var get = function (path, q) { return tfetch("/api/" + path + (q ? "?" + qs(q) : ""), { headers: H(), cache: "no-store" }).then(json); };
   var post = function (path, body) { return tfetch("/api/" + path, { method: "POST", headers: H(), body: JSON.stringify(body || {}) }).then(json); };

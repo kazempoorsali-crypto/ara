@@ -153,8 +153,6 @@ id: l.id,
       }).sort(function(a, b){ return (a.name || "").localeCompare(b.name || "", "fa"); }) };
     }).sort(function(a, b){ return (a.name || "").localeCompare(b.name || "", "fa"); }),
     properties: (B.properties || []).map(FM.mapListing),
-    property: B.property ? FM.mapListing(B.property) : null,
-    market: B.market || null,
     /* پنج سطح، با آستانه‌های واقعی موتور ارزش‌گذاری */
     levels: [
       { id: "gold", name: "فرصت طلایی", rule: P(th.gold) + " و بیشتر زیر برآورد بازار", color: "#D5A626" },
@@ -223,10 +221,6 @@ id: l.id,
     return Math.round(list.reduce(function (s, d) { return s + d.price * d.n; }, 0) / w * 10) / 10;
   };
   FM.basePrice = FM.districtPrice;
-  FM.propertyById = function (id) {
-    if (FM.data.property && FM.data.property.id === id) return FM.data.property;
-    return (FM.data.properties || []).filter(function (p) { return p.id === id; })[0] || null;
-  };
   FM.propUrl = function (id) { return "/ad/" + encodeURIComponent(id); };
 
   /* پر کردن عددهای صفحه از دادهٔ واقعی (اسکریپت‌ها در پایان body اجرا می‌شوند) */

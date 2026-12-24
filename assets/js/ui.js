@@ -106,7 +106,7 @@ const UI = (() => {
     return `<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(l.title)}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s1}"/><stop offset="1" stop-color="${s2}"/></linearGradient></defs><rect width="400" height="240" fill="url(#${id})"/><circle cx="${sx}" cy="50" r="20" fill="#f6d27a" opacity=".85"/>${ground}${obj}</svg>`;
   }
   // در حالت سرور، عکس از طریق همان سرور (با کش) بارگذاری می‌شود تا محدودیت نمایش در سایت دیگر مشکلی نسازد
-  const imgSrc = (u) => (DataLayer.server && /^https:\/\/[^/]*(divarcdn\.com|divar\.ir|sheypoor\.com|sheypoor\.ir)\//i.test(u) ? "/img?u=" + encodeURIComponent(u) : u);
+  const imgSrc = (u) => (/^https:\/\/[^/]*(divarcdn\.com|divar\.ir|sheypoor\.com|sheypoor\.ir)\//i.test(u) ? "/img?u=" + encodeURIComponent(u) : u);
   // w: عرض نسخهٔ کوچک (کارت‌ها و کاشی‌های کنار گالری)؛ بدون w همان عکس کامل (نمای بزرگ)
   function media(l, i = 0, cls = "", w = 0) {
     const imgs = l.images && l.images.length ? l.images : l.image ? [l.image] : [];
@@ -244,7 +244,7 @@ const UI = (() => {
   /* کارت قفل: نتیجه‌های بعد از سهم رایگان */
   function lockCard(n) {
     if (FMFree()) return `<article class="card card--lock"><div class="lockbox">${icon("lock")}<h3>${fa(n)} نتیجهٔ دیگر برای اعضا</h3><p>عضویت فعلاً رایگان است؛ با شمارهٔ موبایل عضو شوید تا همهٔ نتیجه‌ها، قیمت دقیق و پیوند مستقیم آگهی اصلی باز شود.</p><a class="btn btn--hot" href="/account.html?register=1" data-free-join>عضویت رایگان</a></div></article>`;
-    return `<article class="card card--lock"><div class="lockbox">${icon("lock")}<h3>${fa(n)} نتیجهٔ دیگر برای مشترکان</h3><p>${fa(DataLayer.config.free_results || 10)} نتیجهٔ اول هر جست‌وجو رایگان است. با اشتراک، همهٔ نتیجه‌ها، آگهی‌های مشکوک همراه با دلیل و پیوند مستقیم آگهی اصلی باز می‌شود.</p>${DataLayer.config.trial_days && !DataLayer.me ? `<a class="btn btn--hot" href="#/account">ثبت‌نام و ${fa(DataLayer.config.trial_days)} روز رایگان</a>` : `<a class="btn btn--hot" href="#/account">دیدن اشتراک‌ها</a>`}</div></article>`;
+    return `<article class="card card--lock"><div class="lockbox">${icon("lock")}<h3>${fa(n)} نتیجهٔ دیگر برای مشترکان</h3><p>${fa(DataLayer.config.free_results || 10)} نتیجهٔ اول هر جست‌وجو رایگان است. با اشتراک، همهٔ نتیجه‌ها، آگهی‌های مشکوک همراه با دلیل و پیوند مستقیم آگهی اصلی باز می‌شود.</p>${DataLayer.config.trial_days && !DataLayer.me ? `<a class="btn btn--hot" href="/account.html">ثبت‌نام و ${fa(DataLayer.config.trial_days)} روز رایگان</a>` : `<a class="btn btn--hot" href="/account.html">دیدن اشتراک‌ها</a>`}</div></article>`;
   }
 
   /* ---------- نمودار تاریخچه قیمت ---------- */
@@ -303,8 +303,7 @@ const UI = (() => {
   // کاشی‌های نقشه از سرور خود سایت (کش دائمی؛ در قطع اینترنت بین‌الملل هم ناحیه‌های دیده‌شده باز می‌شوند)
   // کاشی نیامده یک بار دیگر (با کمی تأخیر) خواسته می‌شود؛ سرور منبع بعدی را امتحان می‌کند
   const tileRetry = (layer) => layer.on("tileerror", (e) => { const t = e.tile; if (t.dataset.r) return; t.dataset.r = "1"; setTimeout(() => { t.src = t.src.split("?")[0] + "?r=" + Date.now(); }, 1500); });
-  const tileUrl = (style) => (DataLayer.server ? `/tiles/${style}/{z}/{x}/{y}.png`
-    : style === "sat" ? "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" : "https://tile.openstreetmap.org/{z}/{x}/{y}.png");
+  const tileUrl = (style) => `/tiles/${style}/{z}/{x}/{y}.png`;
   function makeMap(el, opts = {}) {
     if (!window.L) { el.innerHTML = '<p class="muted" style="padding:40px;text-align:center">نقشه در دسترس نیست.</p>'; return null; }
     // چرخ موس و کشیدن تک‌انگشتی صفحه را پیمایش می‌کنند، نه نقشه را؛ بزرگ‌نمایی با Ctrl + چرخ، دکمه‌های + و − یا دو انگشت
