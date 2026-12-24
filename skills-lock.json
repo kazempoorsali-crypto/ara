@@ -1,5 +1,12 @@
 {
   "skills": {
+    "abstract-writer": {
+      "commit": "6e1a4b4b2a9b9d5fa56cd1ee29fca583e5527c27",
+      "computedHash": "66df1ad390631fc3819b34e21dc851f7330db39b8864d46ed8075ab2526c1767",
+      "skillPath": "skills/abstract-writer/SKILL.md",
+      "source": "Xuzhen-Li/patent-drafting-skills",
+      "sourceType": "github"
+    },
     "academy-guide": {
       "computedHash": "cc7e2ace6f4953fc564189865fb5529ba557a322826bbc73f3599d6441ce741f",
       "skillPath": "skills/academy-guide/SKILL.md",
@@ -78,16 +85,37 @@
       "source": "anthropics/skills",
       "sourceType": "github"
     },
+    "claims-drafter": {
+      "commit": "6e1a4b4b2a9b9d5fa56cd1ee29fca583e5527c27",
+      "computedHash": "be69ebc083fdf142949edbe557609c53e2e0ba69c7348c7727b7e7dba4e04c32",
+      "skillPath": "skills/claims-drafter/SKILL.md",
+      "source": "Xuzhen-Li/patent-drafting-skills",
+      "sourceType": "github"
+    },
     "claude-api": {
       "computedHash": "03f27c0662b2e573010279224e462dfe0fccd224c2785accdfd952115adadff4",
       "skillPath": "skills/claude-api/SKILL.md",
       "source": "anthropics/skills",
       "sourceType": "github"
     },
+    "consistency-checker": {
+      "commit": "6e1a4b4b2a9b9d5fa56cd1ee29fca583e5527c27",
+      "computedHash": "7d9f3c071e27a22eb0c762c2aa19d68a5909fb04acc663024cd6ae1fb585a322",
+      "skillPath": "skills/consistency-checker/SKILL.md",
+      "source": "Xuzhen-Li/patent-drafting-skills",
+      "sourceType": "github"
+    },
     "deploy-to-vercel": {
       "computedHash": "18a7fec359bb9eeec22d65757120c6c9dd833dd9cd579e9e68cb632ceebc55dd",
       "skillPath": "skills/deploy-to-vercel/SKILL.md",
       "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "description-writer": {
+      "commit": "6e1a4b4b2a9b9d5fa56cd1ee29fca583e5527c27",
+      "computedHash": "05113767d9b38fbe76e4daaadc4263069eafe6d6a7eb086173f55e440229e550",
+      "skillPath": "skills/description-writer/SKILL.md",
+      "source": "Xuzhen-Li/patent-drafting-skills",
       "sourceType": "github"
     },
     "design": {
@@ -217,6 +245,20 @@
       "source": "anthropics/skills",
       "sourceType": "github"
     },
+    "invention-disclosure-intake": {
+      "commit": "6e1a4b4b2a9b9d5fa56cd1ee29fca583e5527c27",
+      "computedHash": "760e02c178dcea9df21a590f98c3a9c3252acb93a993999326d800aa9e7f0bc8",
+      "skillPath": "skills/invention-disclosure-intake/SKILL.md",
+      "source": "Xuzhen-Li/patent-drafting-skills",
+      "sourceType": "github"
+    },
+    "inventive-point-finder": {
+      "commit": "6e1a4b4b2a9b9d5fa56cd1ee29fca583e5527c27",
+      "computedHash": "eddd9712331e80b3727b5303fbd928277e462a2099c2c882488efa6d2a7ed3e6",
+      "skillPath": "skills/inventive-point-finder/SKILL.md",
+      "source": "Xuzhen-Li/patent-drafting-skills",
+      "sourceType": "github"
+    },
     "mcp-builder": {
       "computedHash": "890b91d77934d6d19d12a85a878d3502ea3dca2a5d3ede10bbaa0dd2761120dc",
       "skillPath": "skills/mcp-builder/SKILL.md",
@@ -235,6 +277,41 @@
       "source": "emilkowalski/skills",
       "sourceType": "github"
     },
+    "patent-docx-export": {
+      "commit": "6e1a4b4b2a9b9d5fa56cd1ee29fca583e5527c27",
+      "computedHash": "524f409296fceef7352c7f5009bf7196331eeafa012d2fa984c8646309542a9e",
+      "skillPath": "skills/patent-docx-export/SKILL.md",
+      "source": "Xuzhen-Li/patent-drafting-skills",
+      "sourceType": "github"
+    },
+    "patent-drawings": {
+      "commit": "6e1a4b4b2a9b9d5fa56cd1ee29fca583e5527c27",
+      "computedHash": "33325bbcee707a27f2f2615a3801471b8e6d259c2e5b89909a9ed1fedc1cbf4e",
+      "skillPath": "skills/patent-drawings/SKILL.md",
+      "source": "Xuzhen-Li/patent-drafting-skills",
+      "sourceType": "github"
+    },
+    "patent-orchestrator": {
+      "commit": "6e1a4b4b2a9b9d5fa56cd1ee29fca583e5527c27",
+      "computedHash": "19ad7ca20e93a84a34ea0ff203701ed135acbe1d10397d8f2c6b2fbbde51735a",
+      "skillPath": "skills/patent-orchestrator/SKILL.md",
+      "source": "Xuzhen-Li/patent-drafting-skills",
+      "sourceType": "github"
+    },
+    "patent-project-setup": {
+      "commit": "6e1a4b4b2a9b9d5fa56cd1ee29fca583e5527c27",
+      "computedHash": "642b85c8cd226586583526656b730b16f081e392f2683f69d35339ba4c847886",
+      "skillPath": "skills/patent-project-setup/SKILL.md",
+      "source": "Xuzhen-Li/patent-drafting-skills",
+      "sourceType": "github"
+    },
+    "patentability-screen": {
+      "commit": "6e1a4b4b2a9b9d5fa56cd1ee29fca583e5527c27",
+      "computedHash": "84f5df90532277c4d23100c66f224fe186fb8d9b7058be83d85a546d8a386f56",
+      "skillPath": "skills/patentability-screen/SKILL.md",
+      "source": "Xuzhen-Li/patent-drafting-skills",
+      "sourceType": "github"
+    },
     "pdf": {
       "computedHash": "8da60dcc59ddbd4d2057f217416a6cf5c8b1e17ed671548d25ace5846afbab7b",
       "skillPath": "skills/pdf/SKILL.md",
@@ -251,6 +328,13 @@
       "computedHash": "f4113381a33ec4e215451fdfb322ef7f36f128b3864627bb3fc5ba2327261f00",
       "skillPath": "skills/pptx/SKILL.md",
       "source": "anthropics/skills",
+      "sourceType": "github"
+    },
+    "prior-art-search": {
+      "commit": "6e1a4b4b2a9b9d5fa56cd1ee29fca583e5527c27",
+      "computedHash": "54d3734a3d433aa6259c292db87027ed19d4f6e729c192e3b5260c1c8bf46f40",
+      "skillPath": "skills/prior-art-search/SKILL.md",
+      "source": "Xuzhen-Li/patent-drafting-skills",
       "sourceType": "github"
     },
     "prototype": {
