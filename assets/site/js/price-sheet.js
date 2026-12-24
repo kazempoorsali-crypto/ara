@@ -225,7 +225,7 @@
   /* ---------- پنجرهٔ استودیو ---------- */
   function noteKey(info) { return LSN + (info.id || ((info.title || "") + "|" + (info.place || ""))).slice(0, 120); }
   function studio(info, me, onSub) {
-    var opt = agent(), vip = me && me.plan === "vip";
+    var opt = agent(), vip = me && (me.vip || me.plan === "vip");
     info = Object.assign({}, info, { agentOk: vip });
     var note = load(noteKey(info), "") || "";
     var d = document.createElement("div");
@@ -306,8 +306,8 @@
     d.className = "psheet"; d.setAttribute("data-lenis-prevent", "");
     d.innerHTML = '<div class="psheet__box" role="dialog" aria-modal="true"><b class="psheet__t">📄 استودیوی گزارش تحلیل قیمت</b>' +
       '<div class="pst__blur"><canvas aria-hidden="true"></canvas></div>' +
-      '<p style="margin:.4rem 0;line-height:1.9">گزارش گرافیکی این تحلیل (گیج ارزیابی، نمودار مقایسه با همسایه‌ها، شناسنامهٔ قیمت) با خروجی تصویر، ارسال در پیام‌رسان و چاپ A4 ویژهٔ مشترکان است؛ مشاوران VIP نام و کارت ویزیت خود را هم پای آن می‌گذارند.</p>' +
-      '<button type="button" class="btn btn--gold" data-sub style="min-height:46px">💎 فعال‌سازی اشتراک</button><button type="button" class="psheet__x" data-x>بستن</button></div>';
+      '<p style="margin:.4rem 0;line-height:1.9">گزارش گرافیکی این تحلیل (گیج ارزیابی، نمودار مقایسه با همسایه‌ها، شناسنامهٔ قیمت) با خروجی تصویر، ارسال در پیام‌رسان و چاپ A4 ' + (FMFree() ? "برای اعضا باز است و عضویت فعلاً رایگان است؛ نام و کارت ویزیت خودتان را هم می‌توانید پای آن بگذارید." : "ویژهٔ مشترکان است؛ مشاوران VIP نام و کارت ویزیت خود را هم پای آن می‌گذارند.") + "</p>" +
+      '<button type="button" class="btn btn--gold" data-sub style="min-height:46px">' + FW("💎 فعال‌سازی اشتراک") + '</button><button type="button" class="psheet__x" data-x>بستن</button></div>';
     document.body.appendChild(d);
     // نمونهٔ ساختار بدون عدد: فقط سربرگ و قالب
     render(d.querySelector("canvas"), { title: info.title, place: info.place, rows: [["…", "۰۰۰"], ["…", "۰۰۰"], ["…", "۰۰۰"]] }, { theme: "light", table: true, bars: false, ask: false, card: false }, "");

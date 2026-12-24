@@ -111,13 +111,13 @@
       over: "به‌طور معناداری بالاتر از برآورد بازار است.", sus: "احتیاط: ارزانی‌اش باورپذیر نیست؛ پیش از هر اقدامی استعلام کنید.", pending: "هنوز آگهی مشابه کافی برای سنجش دقیق این ملک نداریم." }[p.label] || "";
     var pv = $("[data-pverdict]");
     if (pv && vtxt) {
-      var extra = v.estimated_profit ? " فاصلهٔ برآوردی تا قیمت بازار: حدود " + FM.money(v.estimated_profit) + "." : l.locked && (p.label === "gold" || p.label === "good") ? " درصد دقیق، برآورد بازار همین ملک و پیوند آگهی اصلی ویژهٔ مشترکان است." : "";
+      var extra = v.estimated_profit ? " فاصلهٔ برآوردی تا قیمت بازار: حدود " + FM.money(v.estimated_profit) + "." : l.locked && (p.label === "gold" || p.label === "good") ? FW(" درصد دقیق، برآورد بازار همین ملک و پیوند آگهی اصلی ویژهٔ مشترکان است.") : "";
       pv.textContent = vtxt + extra; pv.dataset.status = p.status; pv.hidden = false;
     }
 
     /* پیوند آگهی اصلی: فقط برای مشترکان (برای بقیه، پنجرهٔ اشتراک) */
     var src = $("[data-psource]");
-    var txt = l.locked ? "🔓 دریافت لینک آگهی اصلی و اطلاعات تماس (با اشتراک)" : "مشاهدهٔ آگهی اصلی در منبع";
+    var txt = l.locked ? FW("🔓 دریافت لینک آگهی اصلی و اطلاعات تماس (با اشتراک)") : "مشاهدهٔ آگهی اصلی در منبع";
     document.querySelectorAll("[data-psource-txt], [data-psource-txt2]").forEach(function (x) { x.textContent = txt; });
     if (!l.locked && l.url) { src.href = l.url; src.target = "_blank"; src.onclick = null; }
     else {
@@ -152,7 +152,7 @@
     var top = Math.max(ppm, med, fair, q75 || 0) * 1.08 || 1;
     $("[data-pb1v]").textContent = ppm ? mt(ppm) + " م.ت" : "—";
     $("[data-pb2v]").textContent = med ? mt(med) + " م.ت" : "—";
-    $("[data-pb3v]").textContent = fair ? mt(fair) + " م.ت" : l.locked ? "ویژهٔ مشترکان" : "—";
+    $("[data-pb3v]").textContent = fair ? mt(fair) + " م.ت" : l.locked ? FW("ویژهٔ مشترکان") : "—";
     setTimeout(function () {
       $("[data-pb1]").style.width = (ppm / top * 100) + "%";
       $("[data-pb2]").style.width = (med / top * 100) + "%";

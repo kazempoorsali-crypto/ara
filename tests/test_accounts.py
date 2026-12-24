@@ -29,6 +29,7 @@ def err(fn, part, msg):
 
 st = Store(Path(tempfile.mkdtemp()) / "t.db")
 bill = Billing(st)
+st.set_setting("billing", {**(st.get_setting("billing") or {}), "free_mode": False})   # این آزمون‌ها حالت پولی را می‌سنجند
 mails = []
 mailer = Mailer(st)
 mailer.ready = lambda: True

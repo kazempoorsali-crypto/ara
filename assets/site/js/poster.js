@@ -224,7 +224,7 @@
           '<input class="pe__in" data-k="note" maxlength="70" placeholder="متن دلخواه (اختیاری)، مثلاً: بازدید با هماهنگی" value="' + FM.esc(st.note) + '">' +
           '<label class="pe__file">لوگو (اختیاری)<input type="file" accept="image/*" data-logo></label>' +
         "</div>" +
-        (sub ? "" : '<div class="pe__up"><b>با اشتراک:</b> نام، تلفن و لوگوی خودتان روی پوستر و چیدمان ویژهٔ «تمام‌عکس».<button type="button" class="btn btn--gold" data-fm-sub>فعال‌سازی اشتراک</button></div>') +
+        (sub ? "" : FW('<div class="pe__up"><b>با اشتراک:</b> نام، تلفن و لوگوی خودتان روی پوستر و چیدمان ویژهٔ «تمام‌عکس».<button type="button" class="btn btn--gold" data-fm-sub>فعال‌سازی اشتراک</button></div>')) +
         '<div class="pe__acts"><button type="button" class="btn btn--gold" data-share-p>اشتراک‌گذاری</button><button type="button" class="btn btn--ghost" data-save-p>ذخیرهٔ تصویر</button></div>' +
         '<div class="pe__ig" hidden>' + PAPPS.map(function (a) { return '<button type="button" class="pe__app psheet__app" data-pa="' + a[0] + '"><i style="background:' + a[2] + '">' + a[3] + "</i><span>" + a[1] + "</span></button>"; }).join("") + "</div>" +
       '</div></div></div><button type="button" class="psheet__x" data-x>' + (onClosed ? "برگشت" : "بستن") + '</button>', onClosed);
@@ -246,7 +246,7 @@
       if (e.target.closest("[data-edit]")) { d.querySelector(".pe__more").hidden = false; d.querySelector(".pe__quick").hidden = true; return; }
       var b = e.target.closest(".pe__seg button");
       if (b) {
-        if (b.classList.contains("is-lock")) { if (FM.toast) FM.toast("چیدمان «تمام‌عکس» برای مشترکان است"); return; }
+        if (b.classList.contains("is-lock")) { if (FM.toast) FM.toast(FW("چیدمان «تمام‌عکس» برای مشترکان است")); return; }
         var sg = b.parentNode; st[sg.dataset.seg] = b.dataset.v;
         sg.querySelectorAll("button").forEach(function (x) { x.classList.toggle("is-on", x === b); });
         if (sg.dataset.seg === "theme") d.querySelector(".pe__sw").hidden = st.theme !== "color";

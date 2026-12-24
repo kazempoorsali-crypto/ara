@@ -116,7 +116,9 @@ def run(mode):
         check(call("/api/admin/state").get("status") == 401, f"[{mode}] پنل بدون ورود بسته است")
         tok = call("/api/admin/setup", {"password": "secret123"})["token"]
         check(call("/api/admin/login", {"password": "bad"}).get("status") == 403, f"[{mode}] رمز نادرست رد شد")
-        call("/api/admin/settings", {"site": {"name": "فرصت ملک"}, "billing": {"weekly_price": 200000, "monthly_price": 600000, "test_mode": True, "free_preview": 0}}, tok)
+        c0 = call("/api/config")
+        check(c0["free_mode"] is True and not c0["payable"], f"[{mode}] پیش‌فرض: سایت رایگان است و خرید بسته")
+        call("/api/admin/settings", {"site": {"name": "فرصت ملک"}, "billing": {"free_mode": False, "weekly_price": 200000, "monthly_price": 600000, "test_mode": True, "free_preview": 0}}, tok)
         cfg = call("/api/config")
         check(cfg["site"]["name"] == "فرصت ملک" and len(cfg["plans"]) == 2 and cfg["payable"], f"[{mode}] تنظیمات و طرح‌های اشتراک")
         r = call("/api/admin/ingest", {"enabled": True, "mode": "mcp_only" if mode == "mcp" else mode, "mcp_url": "http://127.0.0.1:8799/mcp", "hourly_limit": 1200,
@@ -181,6 +183,20 @@ def run(mode):
             except urllib.error.HTTPError as e: return {"status": e.code, **json.loads(e.read())}
         check(not ucall("/api/me")["user"]["active"], f"[{mode}] کاربر جدید بدون اشتراک")
         check("url" not in ucall("/api/listing/" + one["id"]), f"[{mode}] بدون اشتراک پیوند دیوار ندارد")
+        # کلید رایگان/پولی: در حالت رایگان، عضو همه‌چیز را می‌بیند و مهمان دعوت به عضویت؛ برگشت به پولی همان لحظه اثر می‌کند
+        page = lambda p: urllib.request.urlopen(B + p).read().decode()
+        check("is-free" not in page("/") and "ورود و اشتراک" in page("/"), f"[{mode}] حالت پولی: متن خرید اشتراک")
+        call("/api/admin/settings", {"billing": {"free_mode": True}}, tok)
+        mu = ucall("/api/me")["user"]
+        check(mu["active"] and mu["free"] and mu["vip"] and not mu["paid"] and mu["days_left"] == 0, f"[{mode}] حالت رایگان: عضو بدون پرداخت دسترسی کامل دارد")
+        check("url" in ucall("/api/listing/" + one["id"]), f"[{mode}] حالت رایگان: پیوند آگهی برای عضو باز است")
+        check("url" not in call("/api/listing/" + one["id"]), f"[{mode}] حالت رایگان: مهمان بدون عضویت پیوند ندارد")
+        check("رایگان" in ucall("/api/pay/start", {"plan": "monthly"}).get("error", ""), f"[{mode}] حالت رایگان: پرداخت بسته است")
+        for pth in ("/", "/app.html", "/account.html", "/sky.html", "/melk/rasht"):
+            check("is-free" in page(pth) and "ورود و اشتراک" not in page(pth), f"[{mode}] حالت رایگان: متن عضویت رایگان در {pth}")
+        call("/api/admin/settings", {"billing": {"free_mode": False}}, tok)
+        c1 = call("/api/config")
+        check(not ucall("/api/me")["user"]["active"] and c1["payable"] and not c1["free_mode"] and len(c1["plans"]) == 2, f"[{mode}] برگشت به پولی: قفل‌ها و خرید فوراً برمی‌گردند و تعرفه‌ها دست نخورده‌اند")
         # سئو: صفحه‌های واقعی شهر و آگهی، نقشهٔ سایت و robots
         def raw(path):
             try:

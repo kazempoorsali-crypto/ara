@@ -20,6 +20,7 @@ def ok(cond, msg):
 
 st = Store(Path(tempfile.mkdtemp()) / "t.db")
 bill = Billing(st)
+st.set_setting("billing", {**(st.get_setting("billing") or {}), "free_mode": False})   # این آزمون‌ها حالت پولی را می‌سنجند
 bale = Bale(st, bill)
 sent = []
 bale.call = lambda method, body=None, timeout=30: sent.append((method, body)) or {"ok": True}

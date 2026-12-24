@@ -25,7 +25,7 @@
   const route = () => { updateAccount(); if (onAccountPage()) accountPage({}); };
   function updateAccount() {
     const me = API.me, el = $("#accountLabel");
-    if (el) el.textContent = me ? (me.owner ? "دسترسی کامل مدیر" : me.active ? "اشتراک فعال، " + fa(me.days_left) + " روز" : "حساب من") : "ورود و اشتراک";
+    if (el) el.textContent = me ? (me.owner ? "دسترسی کامل مدیر" : me.free ? "حساب من" : me.active ? "اشتراک فعال، " + fa(me.days_left) + " روز" : "حساب من") : FW("ورود و اشتراک");
     document.documentElement.classList.toggle("is-sub", !!(me && me.active));   // مشترک: نشانه‌های قفل پنهان
     if (me) dispatchEvent(new CustomEvent("fm:me", { detail: me }));
   }
@@ -93,7 +93,7 @@
       <div class="auth__seg" role="tablist"><button type="button" role="tab" data-tab="login">ورود</button><button type="button" role="tab" data-tab="register">ثبت‌نام</button></div>
       <div class="auth__body" id="authBody"></div></div>`);
     $("#dlg").classList.add("dlg--auth");
-    const done = (u, msg) => { $("#dlg").close(); updateAccount(); toast(msg || (u.trial_started ? `خوش آمدید؛ همهٔ امکانات تا ${fa(u.trial_started)} روز برایتان رایگان باز است` : "وارد شدید")); if (after) after(); else route(); };
+    const done = (u, msg) => { $("#dlg").close(); updateAccount(); toast(msg || (FMFree() ? "خوش آمدید؛ همهٔ امکانات رایگان برایتان باز است" : u.trial_started ? `خوش آمدید؛ همهٔ امکانات تا ${fa(u.trial_started)} روز برایتان رایگان باز است` : "وارد شدید")); if (after) after(); else route(); };
     const body = $("#authBody");
     const sub = (t) => { $("#authSub").textContent = t; };
     const seg = (t) => { $(".auth__seg").hidden = !["login", "register"].includes(t); $$(".auth__seg button").forEach((b) => { b.classList.toggle("is-on", b.dataset.tab === t); b.setAttribute("aria-selected", b.dataset.tab === t); }); };
@@ -119,7 +119,7 @@
         setTimeout(() => $("#liPhone")?.focus(), 30);
       } else if (t === "register" || t === "reset") {
         const reg = t === "register";
-        sub(reg ? `شماره موبایل نام کاربری شماست${CFG().trial_days ? `؛ ${fa(CFG().trial_days)} روز استفادهٔ رایگان` : ""}` : "کد بازیابی با بله یا پیامک می‌آید");
+        sub(reg ? `شماره موبایل نام کاربری شماست${FMFree() ? "؛ عضویت و همهٔ امکانات رایگان است" : CFG().trial_days ? `؛ ${fa(CFG().trial_days)} روز استفادهٔ رایگان` : ""}` : "کد بازیابی با بله یا پیامک می‌آید");
         body.innerHTML = `<form class="auth__form" id="pwForm" novalidate>${reg ? "" : `<a href="#" class="auth__back" data-go="login">${icon("arrow")} بازگشت به ورود</a>`}
           ${phoneField("fPhone")}${pwField("fPw", reg ? "رمز عبور" : "رمز تازه", "new-password")}${pwField("fPw2", "تکرار رمز", "new-password")}${rulesRow()}
           <p class="auth__err" id="fErr" role="alert"></p>
@@ -494,7 +494,7 @@
     if ($("#acctMenu")) { closeAcctMenu(); return; }
     const m = document.createElement("div");
     m.id = "acctMenu"; m.className = "amenu fmx"; m.setAttribute("role", "menu");
-    m.innerHTML = `<div class="amenu__head"><b dir="ltr">${esc(me.phone || "")}</b><span class="${me.active ? "ok-text" : ""}">${me.owner ? "دسترسی کامل و دائمی (مدیر)" : me.active ? `${me.trial ? "دورهٔ رایگان" : "اشتراک فعال"}، ${fa(me.days_left)} روز باقی‌مانده` : "بدون اشتراک فعال"}</span></div>
+    m.innerHTML = `<div class="amenu__head"><b dir="ltr">${esc(me.phone || "")}</b><span class="${me.active ? "ok-text" : ""}">${me.owner ? "دسترسی کامل و دائمی (مدیر)" : me.free ? "دسترسی کامل و رایگان" : me.active ? `${me.trial ? "دورهٔ رایگان" : "اشتراک فعال"}، ${fa(me.days_left)} روز باقی‌مانده` : "بدون اشتراک فعال"}</span></div>
       ${me.active ? "" : `<button type="button" class="amenu__sub" role="menuitem" data-a="sub">${icon("spark")}<span><b>فعال‌سازی اشتراک</b><small>هفتگی یا ماهانه، با بله‌پی یا بزن به کارت</small></span></button>`}
       <a role="menuitem" href="/account.html">${icon("user")} حساب من، پرداخت‌ها و رسیدها</a>
       <a role="menuitem" href="/app.html#/support">${icon("chat")} پشتیبانی و تیکت‌ها</a>
@@ -524,13 +524,17 @@
   const STACK_T = "🔄 ارتقا یا رزرو خودکار اشتراک بعدی (بدون سوخت شدن روزهای فعلی)";
   function stackBox(me) {
     const plans = CFG().plans || [];
-    if (!me || !me.active || me.owner || !plans.length) return "";
+    if (!me || !me.active || me.owner || !plans.length || FMFree()) return "";
     return `<div class="substack"><h3>${STACK_T}</h3>
       <p class="muted small">از اشتراک فعلی شما <b>${leftText(me)}</b> باقی مانده است. طرح جدید پس از پایان همین اشتراک شروع می‌شود و روزهایش به آن اضافه می‌شود.</p>
       <div class="substack__list">${plans.map((p) => `<button type="button" class="substack__opt" data-stack="${esc(p.id)}"><b>${esc(p.name)}</b><small>${fa(p.days)} روز · ${fa(p.price)} تومان</small></button>`).join("")}</div></div>`;
   }
   /* خرید اشتراک در یک پنجره: انتخاب طرح (هفتگی/ماهانه) و سپس پرداخت با بله‌پی یا بزن به کارت */
   function subscribeDialog(planId) {
+    if (FMFree()) {   // حالت رایگان: به‌جای خرید، عضویت
+      if (!API.me) loginDialog(null, "register"); else toast("شما عضو هستید و همهٔ امکانات رایگان برایتان باز است");
+      return;
+    }
     if (!API.me) { loginDialog(() => subscribeDialog(planId)); return; }
     const plans = CFG().plans || [];
     if (!plans.length) { toast("تعرفهٔ اشتراک هنوز تعیین نشده است"); return; }
@@ -566,13 +570,13 @@
     view().innerHTML = `<section class="section--tight"><div class="wrap">
       ${params.pending ? `<div class="note-ok" id="payPending" aria-live="polite">واریز شما در حال تطبیق خودکار است؛ معمولاً چند ثانیه تا چند دقیقه طول می‌کشد و همین صفحه خودش به‌روز می‌شود. اگر هنوز کارت‌به‌کارت نکرده‌اید، به صفحهٔ پرداخت برگردید و <b>دقیقاً همان مبلغ یکتا</b> را واریز کنید.</div>` : ""}
       ${params.paid ? `<div class="note-ok">پرداخت موفق بود و اشتراک شما فعال شد.</div>` : params.failed ? `<div class="note-bad">پرداخت تکمیل نشد. اگر مبلغی کسر شده باشد، طبق قوانین درگاه ظرف ۷۲ ساعت بازمی‌گردد.</div>` : ""}
-      <div class="sec-head"><div><span class="kicker">حساب من</span><h2>${me ? "اشتراک و حساب کاربری" : "ورود و اشتراک"}</h2></div></div>
+      <div class="sec-head"><div><span class="kicker">حساب من</span><h2>${me ? "اشتراک و حساب کاربری" : FW("ورود و اشتراک")}</h2></div></div>
       ${me && !me.active && (CFG().plans || []).length ? `<div class="subcta"><div><b>اشتراک فعال ندارید</b><small>با اشتراک هفتگی یا ماهانه، همهٔ نتیجه‌ها، آگهی‌های مشکوک با دلیل و پیوند مستقیم هر آگهی اصلی باز می‌شود.</small></div><button class="btn btn--hot btn--lg" id="subBtn2">فعال‌سازی اشتراک</button></div>` : ""}
       ${me ? `<div class="account">
           <div><span class="muted small">شماره موبایل</span><b dir="ltr">${esc(me.phone)}</b></div>
-          <div><span class="muted small">وضعیت اشتراک</span><b class="${me.active ? "ok-text" : ""}">${me.owner ? "دسترسی کامل و دائمی (مدیر)" : me.active ? `${me.trial ? "دورهٔ رایگان" : "فعال"}، ${fa(me.days_left)} روز باقی‌مانده` : "بدون اشتراک فعال"}</b></div>
-          ${me.active && !me.owner ? `<div><span class="muted small">پایان اشتراک</span><b>${new Date(me.sub_until * 1000).toLocaleDateString("fa-IR", { dateStyle: "long" })}</b></div>` : ""}
-          ${me.active && !me.owner ? `<div><span class="muted small">زمان باقی‌مانده</span><b>${leftText(me)}</b></div>` : ""}
+          <div><span class="muted small">وضعیت اشتراک</span><b class="${me.active ? "ok-text" : ""}">${me.owner ? "دسترسی کامل و دائمی (مدیر)" : me.free ? "دسترسی کامل و رایگان" : me.active ? `${me.trial ? "دورهٔ رایگان" : "فعال"}، ${fa(me.days_left)} روز باقی‌مانده` : "بدون اشتراک فعال"}</b></div>
+          ${me.active && !me.owner && !me.free ? `<div><span class="muted small">پایان اشتراک</span><b>${new Date(me.sub_until * 1000).toLocaleDateString("fa-IR", { dateStyle: "long" })}</b></div>` : ""}
+          ${me.active && !me.owner && !me.free ? `<div><span class="muted small">زمان باقی‌مانده</span><b>${leftText(me)}</b></div>` : ""}
           ${me.active ? "" : `<button class="btn btn--hot" id="subBtn">فعال‌سازی اشتراک</button>`}
           <a class="btn btn--line" href="/app.html#/support">پشتیبانی و تیکت‌ها</a>
           <button class="btn btn--line" id="logoutBtn">خروج</button>
@@ -589,7 +593,7 @@
           <div class="row2">${me.has_password ? `<label class="field"><span>رمز فعلی</span><input class="input input--ltr" type="password" name="password" autocomplete="current-password" placeholder="فقط برای تغییر رمز"></label>` : ""}
           <label class="field"><span>${me.has_password ? "رمز جدید" : "رمز عبور"}</span><input class="input input--ltr" type="password" name="new_password" autocomplete="new-password" placeholder="دست‌کم ۷ نویسه، حرف و عدد"></label></div>
           <button class="btn btn--hot" type="submit">ذخیرهٔ مشخصات</button>
-        </form>` : `<div class="empty"><h3>وارد حساب خود شوید</h3><p>با شمارهٔ موبایل و رمز وارد شوید، یا با همین شماره در چند ثانیه ثبت‌نام کنید.</p><button class="btn btn--hot btn--lg" id="loginBtn">ورود یا ثبت‌نام</button><p class="small muted" style="margin-top:12px">کد ورود نمی‌رسد؟ <a href="/app.html#/support?cat=sms">تیکت پشتیبانی بفرستید</a>.</p></div>`}
+        </form>` : `<div class="empty"><h3>وارد حساب خود شوید</h3><p>${FMFree() ? "🎁 فعلاً همهٔ امکانات برای اعضا رایگان است. " : ""}با شمارهٔ موبایل و رمز وارد شوید، یا با همین شماره در چند ثانیه ثبت‌نام کنید.</p><button class="btn btn--hot btn--lg" id="loginBtn">ورود یا ثبت‌نام</button><p class="small muted" style="margin-top:12px">کد ورود نمی‌رسد؟ <a href="/app.html#/support?cat=sms">تیکت پشتیبانی بفرستید</a>.</p></div>`}
     </div></section>`;
     $("#loginBtn")?.addEventListener("click", () => loginDialog());
     $("#subBtn")?.addEventListener("click", () => subscribeDialog());
@@ -623,6 +627,7 @@
     });
   }
   /* ---------- راه‌اندازی ---------- */
+  window.FMJoin = () => (API.me ? subscribeDialog() : loginDialog(null, "register"));
   FM.account = { login: (after, tab) => loginDialog(after, tab), subscribe: (p) => subscribeDialog(p), update: updateAccount };
   function bindHeader() {
     const ab = $("#accountBtn");
@@ -643,6 +648,6 @@
     const q = Object.fromEntries(new URLSearchParams(location.search));
     if (q.invoice) invoicePage(q.invoice);
     else if (q.token) resetPage(q);
-    else { accountPage(q); if (q.subscribe) subscribeDialog(); }   // پیوند «فعال‌سازی اشتراک» از ربات تلگرام
+    else { accountPage(q); if (q.register) FMJoin(); else if (q.subscribe) subscribeDialog(); }   // پیوند «فعال‌سازی اشتراک» از ربات تلگرام
   }).catch(() => { if (onAccountPage()) view().innerHTML = '<div class="empty"><h3>ارتباط با سرور برقرار نشد</h3><p>کمی بعد دوباره امتحان کنید.</p></div>'; });
 })();
