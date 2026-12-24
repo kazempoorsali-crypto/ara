@@ -405,7 +405,7 @@ class App:
             "login_channels": b.login_channels(local), "pay_methods": b.methods_public(),
             "admin_ready": bool(s.get_setting("admin")),
             "regions": self.regions(), "version": VERSION,
-            "valuation": s.get_setting("valuation_info") and {k: v for k, v in s.get_setting("valuation_info").items() if k != "models"},
+            # گزارش ارزش‌گذاری (روند و دقت مدل) فقط در پنل است (valuation_full)؛ اینجا نیاید چون با هر صفحه فرستاده می‌شود
         }
 
 

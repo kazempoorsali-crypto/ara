@@ -91,4 +91,6 @@ for n in ("earth-day", "earth-night", "iran-day", "iran-night"):
 libs = [f for f in ("index.html", "sky.html", "account.html", "app.html") if re.search(r"gsap|lenis|ScrollTrigger|three\.module", front[ROOT / f])]
 check(f"صفحه‌ها به کتابخانهٔ انیمیشن وابسته نیستند {libs}", not libs)
 check("کتابخانهٔ نقشه فقط هنگام نیاز بار می‌شود", 'type="text/lazy-map"' in front[ROOT / "app.html"] and 'rel="lazy-map"' in front[ROOT / "app.html"])
+cfg_src = (ROOT / "server/app.py").read_text(encoding="utf-8").split("def public_config", 1)[1].split("\ndef ", 1)[0]
+check("گزارش سنگین ارزش‌گذاری در تنظیمات عمومی نیست", "valuation_info" not in cfg_src)
 print(f"\nهمهٔ {ok} بررسی سرعت گذشت")
