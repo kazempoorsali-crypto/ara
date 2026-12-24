@@ -128,7 +128,7 @@ select { font: inherit; }
 .totop:hover { border-color: var(--gold); transform: translateY(-50%) scale(1.08); }
 
 .scroll-progress { position: fixed; top: 0; right: 0; left: 0; height: 2px; z-index: 900; pointer-events: none; }
-.scroll-progress i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold), var(--green-glow)); }
+.scroll-progress i { display: block; height: 100%; transform: scaleX(0); transform-origin: 100% 50%; background: linear-gradient(90deg, var(--gold), var(--green-glow)); }
 
 /* ---------- ناوبری ---------- */
 .nav { position: fixed; top: 0; right: 0; left: 0; z-index: 800; transition: transform .5s var(--ease), background .45s, border-color .45s; border-bottom: 1px solid transparent; }
@@ -273,9 +273,7 @@ select { font: inherit; }
   stroke: rgba(122, 82, 34, .5);
   stroke-width: 1.6;
   stroke-dasharray: 5 9;
-  animation: skylineDash 30s linear infinite;
 }
-@keyframes skylineDash { to { stroke-dashoffset: -280; } }
 [data-theme="light"] .hero__title { text-shadow: none; }
 /* تم روشن: متن‌ها تیره، نه سفید */
 [data-theme="light"] .hero__eyebrow {
@@ -309,9 +307,7 @@ select { font: inherit; }
   stroke: rgba(122, 82, 34, .5);
   stroke-width: 1.6;
   stroke-dasharray: 5 9;
-  animation: skylineDash 30s linear infinite;
 }
-@keyframes skylineDash { to { stroke-dashoffset: -280; } }
 [data-theme="light"] .hero__title { text-shadow: none; }
 /* تم روشن: متن‌ها تیره، نه سفید */
 [data-theme="light"] .hero__eyebrow {
@@ -439,9 +435,7 @@ a.hero__stat:hover b { color: #ecd07c; }
   transform: rotateX(64deg);
   transform-origin: 50% 100%;
   mask-image: linear-gradient(to top, rgba(0,0,0,.9), transparent 85%);
-  animation: gridFlow 7s linear infinite;
 }
-@keyframes gridFlow { to { background-position: 0 34px, 46px 0; } }
 .hero__beam { position: absolute; top: 8%; bottom: 12%; right: -6%; width: 130px; transform: translateX(0); }
 .hero__beam::before {
   content: ""; position: absolute; inset: 0;

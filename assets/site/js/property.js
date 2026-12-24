@@ -382,7 +382,7 @@
     var bar = document.getElementById("scrollBar");
     if (bar) {
       var h = document.documentElement.scrollHeight - innerHeight;
-      bar.style.width = (h > 0 ? (window.scrollY / h) * 100 : 0) + "%";
+      bar.style.transform = "scaleX(" + (h > 0 ? window.scrollY / h : 0) + ")";
     }
   }, { passive: true });
 

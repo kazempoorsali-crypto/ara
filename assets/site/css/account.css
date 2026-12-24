@@ -1440,3 +1440,25 @@ html.intro-fast .intro { display: none !important; }
 /* دکمهٔ بازگشت به بالا: کمی پایین‌تر از وسط صفحه (گوشی و رایانه) */
 .totop { top: 62% !important; bottom: auto !important; transform: translateY(-50%) !important; }
 .totop:hover { transform: translateY(-50%) scale(1.08) !important; }
+
+/* هاله‌ها زیر لایه‌ای با شفافیت ۱۳٪ هستند و حرکتشان دیده نمی‌شد، ولی هر فریم سه لایهٔ بزرگ را جابه‌جا می‌کرد */
+.blob { animation: none; will-change: auto; }
+.hero__topo { will-change: auto; }
+/* شناوری نرم خط آسمان، ماه و ابرها: فقط transform/opacity در CSS تا روی کارت گرافیک اجرا شود و با بار صفحه پرش نکند */
+.hero__float, .hero__float-y { display: block; position: relative; will-change: transform; }
+.hero__sun .hero__float, .hero__sun .hero__float-y { position: absolute; inset: 0; }
+html:not(.lite) .hero__skyline--far .hero__float { animation: skyFloat 7s ease-in-out infinite alternate; }
+html:not(.lite) .hero__skyline--near .hero__float { animation: skyFloat 6s ease-in-out .6s infinite alternate; }
+html:not(.lite) .hero__sun .hero__float { animation: sunDrift 11s ease-in-out infinite alternate; }
+html:not(.lite) .hero__sun .hero__float-y { animation: sunBob 5.5s ease-in-out infinite alternate; }
+html:not(.lite) .hero__cloud--a { animation: cloudA 46s ease-in-out infinite alternate; }
+html:not(.lite) .hero__cloud--b { animation: cloudB 68s ease-in-out infinite alternate; }
+@keyframes skyFloat { to { transform: translate3d(0, -7px, 0); } }
+@keyframes sunDrift { to { transform: translate3d(-30px, 0, 0); } }
+@keyframes sunBob { to { transform: translate3d(0, -9px, 0); } }
+@keyframes cloudA { from { transform: translate3d(-4vw, 0, 0); } to { transform: translate3d(14vw, 0, 0); } }
+@keyframes cloudB { from { transform: translate3d(6vw, 0, 0); } to { transform: translate3d(-14vw, 0, 0); } }
+.hero__skyline .win-tw { position: absolute; inset: 0; height: 100%; filter: none !important; will-change: opacity; animation: winTwinkle 5s ease-in-out infinite; }
+.hero__skyline .win-tw--1 { animation: winTwinkle 6.5s ease-in-out 1.8s infinite backwards; }
+.hero__skyline .win-lights rect:not(.is-calling) { animation: none; }
+.hero__stage.is-off, .hero__stage.is-off *, .hero__stage.is-off *::before, .hero__stage.is-off *::after { animation-play-state: paused !important; }
