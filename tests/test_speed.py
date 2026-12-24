@@ -75,8 +75,13 @@ m = A.min_css(css)
 check("CSS فشرده سالم است", m.count(b"{") == m.count(b"}") and b"/*" not in m and len(m) < len(css))
 for n, cap in (("tehran-day.avif", 100), ("tehran-night.avif", 100), ("tehran-day-m.avif", 60), ("tehran-night-m.avif", 60),
                ("tehran-day.webp", 150), ("tehran-night.webp", 150), ("tehran-day-m.webp", 90), ("tehran-night-m.webp", 90),
-               ("maket-day.webp", 80), ("maket-night.webp", 80), ("nama-day.webp", 120), ("nama-night.webp", 120)):
+               ("maket-rangi-day.webp", 80), ("maket-rangi-night.webp", 80), ("nama-day.webp", 120), ("nama-night.webp", 120)):
     check(f"عکس بخش اول {n} سبک است", (ROOT / f"assets/img/hero/{n}").stat().st_size < cap * 1024)
+
+# عکس‌ها یک سال کش می‌شوند؛ نام داخل CSS باید همان نام app.js باشد و نام ماکت سفید قدیمی برنگردد
+hero_css = (ROOT / "assets/site/css/main.css").read_text(encoding="utf-8")
+check("ماکت رنگی نام تازه دارد", "hero/maket-rangi-day.webp" in hero_css and "hero/maket-day.webp" not in hero_css
+      and '"maket-rangi"' in (ROOT / "assets/site/js/app.js").read_text(encoding="utf-8"))
 
 # یک ساختار: نه انتخاب طراحی، نه لایهٔ موازی، نه دادهٔ ساختگی
 front = {p: p.read_text(encoding="utf-8-sig") for p in [*ROOT.glob("*.html"), *(ROOT / "assets/js").glob("*.js"), *(ROOT / "assets/css").glob("*.css"), *(ROOT / "assets/site").rglob("*.*")]}

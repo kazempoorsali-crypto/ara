@@ -224,12 +224,13 @@ select { font: inherit; }
 /* برچسب‌های شناور محله روی افق شهر */
 
 /* بخش اول: سه صحنه. رنگ زمینه پیش از رسیدن عکس هم‌رنگ خود عکس است تا پرشی دیده نشود */
-/* لایهٔ پایه تهران است (AVIF سبک، WebP برای مرورگر قدیمی)؛ دو تصویر دیگر پس از باز شدن صفحه می‌آیند */
+/* عکس‌ها یک سال در مرورگر می‌مانند: هر عکس تازه باید نام تازه بگیرد (اینجا، app.js و index.html).
+   لایهٔ پایه تهران است (AVIF سبک، WebP برای مرورگر قدیمی)؛ دو تصویر دیگر پس از باز شدن صفحه می‌آیند */
 .hero__photo { position: absolute; inset: 0; background: #04264a 30% 100% / cover no-repeat; background-image: url("/assets/img/hero/tehran-night.webp"); background-image: image-set(url("/assets/img/hero/tehran-night.avif") type("image/avif"), url("/assets/img/hero/tehran-night.webp") type("image/webp")); }
 [data-theme="light"] .hero__photo { background-color: #4f97d3; background-image: url("/assets/img/hero/tehran-day.webp"); background-image: image-set(url("/assets/img/hero/tehran-day.avif") type("image/avif"), url("/assets/img/hero/tehran-day.webp") type("image/webp")); }
-.hero__photo--maket, .hero__photo--nama { opacity: 0; transition: opacity 1.4s ease; }
-.hero__photo--maket { background: #0a1612 url("/assets/img/hero/maket-night.webp") 0 100% / cover no-repeat; }
-[data-theme="light"] .hero__photo--maket { background-color: #e4ecea; background-image: url("/assets/img/hero/maket-day.webp"); }
+.hero__photo--maket, .hero__photo--nama { opacity: 0; transition: opacity .9s ease; }
+.hero__photo--maket { background: #0a1612 url("/assets/img/hero/maket-rangi-night.webp") 0 100% / cover no-repeat; }
+[data-theme="light"] .hero__photo--maket { background-color: #e4ecea; background-image: url("/assets/img/hero/maket-rangi-day.webp"); }
 .hero__photo--nama { background: #051c36 url("/assets/img/hero/nama-night.webp") 0 40% / cover no-repeat; }
 [data-theme="light"] .hero__photo--nama { background-color: #9cc3de; background-image: url("/assets/img/hero/nama-day.webp"); }
 [data-scene="maket"] .hero__photo--maket, [data-scene="nama"] .hero__photo--nama { opacity: 1; }
@@ -675,8 +676,8 @@ a.hero__stat:hover b { color: #ecd07c; }
 }
 
 /* ═══════════ بخش اول: رنگ هماهنگ با تصویر ═══════════ */
-html[data-scene] .hero .hero__title { color: var(--hero-ink); text-shadow: var(--sc-ts); transition: color .8s; }
-html[data-scene] .hero .hero__line.is-accent em { background: none; color: var(--hero-em); text-shadow: var(--sc-ts); transition: color .8s; }
+html[data-scene] .hero .hero__title { color: var(--hero-ink); text-shadow: var(--sc-ts); transition: color .35s; }
+html[data-scene] .hero .hero__line.is-accent em { background: none; color: var(--hero-em); text-shadow: var(--sc-ts); transition: color .35s; }
 html[data-scene] .hero .hero__underline { color: var(--hero-em); filter: none; }
 .hero .hero__eyebrow, .hero .hero__stats, .hero .hbox { background: var(--sc-panel); color: var(--sc-chip-ink); border-color: var(--sc-chip-line); text-shadow: none; transition: background-color .8s, color .8s; }
 .hero .hero__stats b { color: var(--sc-chip-ink); }
@@ -684,7 +685,7 @@ html[data-scene] .hero .hero__underline { color: var(--hero-em); filter: none; }
 .hero .btn--sky { background: var(--sc-panel); color: var(--sc-sky); border-color: var(--sc-chip-line); }
 .hero .hero__hint { color: var(--hero-ink); text-shadow: var(--sc-ts); }
 @media (min-width: 761px) { .hero .hero__hint { bottom: 1.3rem; } }
-body[data-page="home"] .nav:not(.is-scrolled) :is(.nav__txt b, .nav__txt small, .nav__links a) { color: var(--sc-nav); text-shadow: var(--sc-ts); transition: color .8s; }
+body[data-page="home"] .nav:not(.is-scrolled) :is(.nav__txt b, .nav__txt small, .nav__links a) { color: var(--sc-nav); text-shadow: var(--sc-ts); transition: color .35s; }
 body[data-page="home"] .nav:not(.is-scrolled) .nav__links a { font-weight: 600; }
 body[data-page="home"] .nav:not(.is-scrolled) :is(.nav__iconbtn, .nav__ham) { background: var(--sc-chip); color: var(--sc-chip-ink); border-color: var(--sc-chip-line); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 3px 0 rgba(0,0,0,.16), 0 10px 22px -10px rgba(0,0,0,.45); }
 body[data-page="home"] .nav:not(.is-scrolled) .nav__ham i { background: var(--sc-chip-ink); }
