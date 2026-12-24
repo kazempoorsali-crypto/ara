@@ -14,6 +14,7 @@ import mimetypes
 import os
 import re
 import secrets
+import shutil
 import sys
 import threading
 import time
@@ -313,6 +314,8 @@ class App:
     def __init__(self, data_dir: Path):
         self.data_dir = data_dir
         self.store = Store(data_dir / "ara.db")
+        self._counts = {"val": None, "at": 0, "took": 0, "busy": False, "done": threading.Event()}
+        self._counts_lock = threading.Lock()
         self.ingest = Ingestor(self.store)
         self.ingest.migrate()
         self.billing = Billing(self.store)
@@ -385,6 +388,41 @@ class App:
                 "provinces": [{"id": p, "name": catalog.PROVINCES[p]["name"], "center": list(catalog.PROVINCES[p]["center"])} for p in act],
                 "cities": [{"id": c["key"], "name": c["name"], "province": c["province"], "lat": c["lat"], "lng": c["lng"], "tags": []}
                            for c in catalog.CITIES if c["province"] in act]}
+
+    COUNTS_WAIT = 2.0   # بیشترین ثانیه‌ای که داشبورد برای شمارش‌ها صبر می‌کند
+
+    def _count_all(self):
+        s = self.store
+        return {"stats": s.stats(),
+                "by_source": {r["source"]: r["n"] for r in s.q("SELECT source, COUNT(*) n FROM listings WHERE status='active' GROUP BY source")},
+                "pending_details": s.q("SELECT COUNT(*) n FROM listings WHERE source IN ('divar','sheypoor') AND detail_at IS NULL AND status='active'", one=True)["n"],
+                "districts": s.q("SELECT COUNT(*) n FROM (SELECT DISTINCT city_key, district FROM listings WHERE vertical='estate' AND status='active' AND district IS NOT NULL AND district != '')", one=True)["n"]}
+
+    def admin_counts(self) -> dict:
+        """شمارش کل آگهی‌ها برای داشبورد. روی دیسک کند ممکن است دقیقه‌ها طول بکشد؛ پس در پس‌زمینه انجام می‌شود و ورود به پنل
+        هرگز منتظرش نمی‌ماند: اگر زود رسید تازه‌اش، وگرنه عدد قبلی (یا counting=True) برمی‌گردد."""
+        with self._counts_lock:
+            c = self._counts
+            if not c["busy"] and time.time() - c["at"] >= min(600, 20 * c["took"]):   # هرچه شمارش کندتر، تکرارش کمتر
+                c["busy"], done = True, threading.Event()
+                c["done"] = done
+
+                def run():
+                    t0 = time.time()
+                    try:
+                        c["val"] = self._count_all()
+                    except Exception as e:  # noqa: BLE001
+                        print("شمارش داشبورد ناموفق:", e, flush=True)
+                    finally:
+                        c.update(busy=False, at=time.time(), took=time.time() - t0)
+                        done.set()
+                threading.Thread(target=run, name="admin-counts", daemon=True).start()
+            done = c["done"]
+        done.wait(self.COUNTS_WAIT)
+        if c["val"]:
+            return {**c["val"], "counting": False}
+        zero = {k: 0 for k in ("total", "estate", "today", "drops", "detailed", "ranked", "excluded", "deals", "gold", "sus", "updated", "car")}
+        return {"stats": {**zero, "cities": {}}, "by_source": {}, "pending_details": 0, "districts": 0, "counting": True}
 
     def public_config(self, local=False):
         s, b = self.store, self.billing
@@ -1533,24 +1571,24 @@ class Handler(BaseHTTPRequestHandler):
             for f in feeds:
                 f.pop("cursor", None)
             now = int(time.time())
+            heavy = dict(a.admin_counts())
+            districts = heavy.pop("districts")
             return self.send_json({
                 **a.public_config(),
                 "ingest": cfg, "status": a.ingest.state,
+                "disk_free": shutil.disk_usage(a.data_dir).free,
                 "hour": s.requests_in_last(3600, ads_only=True), "day": s.requests_in_last(86400, ads_only=True),
                 "feeds": feeds,
                 "log": [dict(r) for r in s.q("SELECT * FROM requests_log ORDER BY at DESC LIMIT 60")],
-                "stats": s.stats(),
+                **heavy,
                 "autoupdate": {**__import__("autoupdate").STATE, **__import__("autoupdate").cfg(a)},
                 "sheypoor_cats": (s.get_setting("sheypoor_map") or {}).get("categories") or [],
-                "images": dict(s.q("SELECT COUNT(*) n, SUM(image IS NOT NULL AND image != '') w FROM listings WHERE status='active'", one=True)),
-                "by_source": {r["source"]: r["n"] for r in s.q("SELECT source, COUNT(*) n FROM listings WHERE status='active' GROUP BY source")},
                 "city_ids": {**{c["key"]: c["divar_id"] for c in catalog.CITIES if c["divar_id"]}, **(s.get_setting("city_ids") or {})},
                 "catalog": {"cities": [c for c in catalog.CITIES if c["province"] in a.ingest.expansion()["active"]],
                             "categories": catalog.CATEGORIES,
                             "provinces": {k: v for k, v in catalog.PROVINCES.items() if k in a.ingest.expansion()["active"]},
                             "all_provinces": catalog.PROVINCES},
                 "expansion": a.ingest.expansion(), "province_progress": a.ingest.province_progress(),
-                "pending_details": s.q("SELECT COUNT(*) n FROM listings WHERE source IN ('divar','sheypoor') AND detail_at IS NULL AND status='active'", one=True)["n"],
                 "tickets_unread": a.support.unread_admin(), "flags": a.flags.counts(), "sms_last_notify": s.get_setting("sms_last_notify"),
                 "billing": {**a.billing.cfg(), "bezan_api_key": "•••" if a.billing.cfg().get("bezan_api_key") else ""},
                 # نشانی محرمانهٔ دریافت پیامک واریز (برای برنامهٔ گوشی) و پیامک‌های اخیر
@@ -1563,7 +1601,7 @@ class Handler(BaseHTTPRequestHandler):
                 "tiles": s.get_setting("tiles") or {"street": "", "sat": ""},
                 "email": {**a.mailer.cfg(), "password": "•••" if a.mailer.cfg()["password"] else ""}, "email_last": s.get_setting("email_last"),
                 "geo": {"stats": s.get_setting("geo_stats") or {}, "centers": len(s.get_setting("district_centers") or {}),
-                        "districts": s.q("SELECT COUNT(*) n FROM (SELECT DISTINCT city_key, district FROM listings WHERE vertical='estate' AND status='active' AND district IS NOT NULL AND district != '')", one=True)["n"]},
+                        "districts": districts},
                 "thresholds": {**DEFAULT_THRESHOLDS, **(s.get_setting("thresholds") or {})},
                 "display_full": {**DEFAULT_DISPLAY, **(s.get_setting("display") or {})},
                 "owner": {**DEFAULT_OWNER, **(s.get_setting("owner") or {})},

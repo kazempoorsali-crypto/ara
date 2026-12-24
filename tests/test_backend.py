@@ -134,7 +134,9 @@ def run(mode):
         check(s["detailed"] >= 1, f"[{mode}] جزئیات دریافت شد: {s['detailed']}")
         v = call("/api/admin/revalue", {}, tok)
         check("ranked" in v, f"[{mode}] ارزش‌گذاری اجرا شد: {v.get('ranked')} رتبه‌دار، {v.get('excluded')} کنارگذاشته")
-        imgs = call("/api/admin/state", tok=tok)["images"]
+        import sqlite3
+        _w, _n = sqlite3.connect(os.path.join(data, "ara.db"), timeout=20).execute("SELECT SUM(image IS NOT NULL AND image != ''), COUNT(*) FROM listings WHERE status='active'").fetchone()
+        imgs = {"w": _w, "n": _n}
         check((imgs["w"] or 0) >= 1, f"[{mode}] عکس آگهی از جزئیات دریافت شد ({imgs['w']} از {imgs['n']})")
         try:
             urllib.request.urlopen(B + "/img?u=" + urllib.parse.quote("https://evil.example.com/a.jpg"))
