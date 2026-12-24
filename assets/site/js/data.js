@@ -187,22 +187,19 @@ id: l.id,
     (FM.data.regions || []).forEach(function (p) { p.cities.forEach(function (c) { if (c.id === id) hit = Object.assign({ province: p.id, provinceName: p.name }, c); }); });
     return hit;
   };
+  FM.provIds = function (r) { return String((r || FM.region || {}).province || "").split(",").filter(Boolean); };
   FM.regionLabel = function (r) {
     r = r || FM.region || {};
     var ids = FM.cityIds(r);
     if (ids.length > 1) return ids.map(function (id) { var c = FM.cityById(id); return c ? c.name : id; }).join("، ");
-    if (ids.length === 1 && !r.province) { var c1 = FM.cityById(ids[0]); r = Object.assign({}, r, { province: c1 ? c1.province : "" }); }
-    var parts = [];
-    (FM.data.regions || []).forEach(function (p) {
-      if (p.id !== r.province) return;
-      p.cities.forEach(function (c) {
-        if (c.id !== r.city) return;
-        c.districts.forEach(function (d) { if (d.id === r.district) parts.unshift(d.name); });
-        parts.unshift(c.name);
-      });
-      parts.unshift(p.name);
-    });
-    return parts.join("، ");
+    if (!ids.length) {
+      var ps = FM.provIds(r);
+      return (FM.data.regions || []).filter(function (p) { return ps.indexOf(p.id) >= 0; }).map(function (p) { return p.name; }).join("، ");
+    }
+    var c1 = FM.cityById(ids[0]);
+    if (!c1) return ids[0];
+    var d = c1.districts.filter(function (x) { return x.id === r.district; })[0];
+    return [c1.provinceName, c1.name, d && d.name].filter(Boolean).join("، ");
   };
   /* میانهٔ قیمت هر متر منطقه (میلیون تومان)، وزن‌دار با تعداد آگهی؛ null یعنی داده نداریم */
   FM.districtPrice = function (r) {
@@ -210,7 +207,7 @@ id: l.id,
     var list = [];
     (FM.data.regions || []).forEach(function (p) {
       var ids = FM.cityIds(r);
-      if (r.province && !ids.length && p.id !== r.province) return;
+      if (r.province && !ids.length && FM.provIds(r).indexOf(p.id) < 0) return;
       p.cities.forEach(function (c) {
         if (ids.length && ids.indexOf(c.id) < 0) return;
         c.districts.forEach(function (d) { if (!r.district || d.id === r.district) list.push(d); });
@@ -361,15 +358,16 @@ document.addEventListener("click", function (e) {
   else FM.account.login();
 });
 
-/* انتخاب چند شهر (از هر استانی): ترتیب انتخاب، اولویت نمایش نتیجه‌هاست */
-FM.cityPicker = function (sel, onChange) {
+/* کادر انتخاب چندتایی (استان یا شهر): ترتیب انتخاب، اولویت نمایش نتیجه‌هاست
+   o: { label, all, unit, search, hint(), max, name(id), groups() → [{ name, items: [{ id, name, n }] }], onChange(ids) } */
+FM.multiPicker = function (sel, o) {
   if (!sel) return null;
-  var picked = [], prov = "";
+  var picked = [];
   var orig = sel.closest(".searchbar__field") || sel.parentNode;
   // کادر جدا (نه درون <label>): بعضی مرورگرهای اندروید دکمه داخل برچسب را درست نشان نمی‌دادند
   var field = document.createElement("div");
-  field.className = "searchbar__field cpick-field";
-  field.innerHTML = "<span>شهر</span>";
+  field.className = "searchbar__field cpick-field cpick-field--" + sel.id;
+  field.innerHTML = "<span>" + o.label + "</span>";
   var btn = document.createElement("button");
   btn.type = "button"; btn.className = "cpick__btn"; btn.setAttribute("aria-haspopup", "true"); btn.setAttribute("aria-expanded", "false");
   field.appendChild(btn);
@@ -380,28 +378,31 @@ FM.cityPicker = function (sel, onChange) {
   field.appendChild(panel);
   orig.parentNode.insertBefore(field, orig.nextSibling);
   orig.style.display = "none";
-  function name(id) { var c = FM.cityById(id); return c ? c.name : id; }
   function paintBtn() {
-    btn.innerHTML = picked.length ? picked.map(name).join("، ") + (picked.length > 1 ? ' <small>' + FM.fa(picked.length) + " شهر</small>" : "") : "همهٔ شهرها";
+    btn.innerHTML = picked.length ? picked.map(o.name).join("، ") + (picked.length > 1 ? ' <small>' + FM.fa(picked.length) + " " + o.unit + "</small>" : "") : o.all;
     field.classList.toggle("is-set", !!picked.length);
   }
   function render() {
     var q = (panel.querySelector(".cpick__q") || {}).value || "";
-    var regs = (FM.data.regions || []).slice().sort(function (a, b) { return (b.id === prov) - (a.id === prov); });
-    panel.innerHTML = '<input class="cpick__q" placeholder="نام شهر را بنویسید…" value="' + FM.esc(q) + '">' +
-      '<p class="cpick__hint">چند شهر را با هم انتخاب کنید؛ نتیجه به ترتیب انتخاب شما نمایش داده می‌شود.</p><div class="cpick__list">' +
-      regs.map(function (p) {
-        var cs = p.cities.filter(function (c) { return !q || c.name.indexOf(q) >= 0; });
+    var y = (panel.querySelector(".cpick__list") || {}).scrollTop || 0;
+    panel.innerHTML = '<input class="cpick__q" placeholder="نام ' + o.label + ' را بنویسید…" value="' + FM.esc(q) + '">' +
+      '<p class="cpick__hint">' + FM.esc(o.hint()) + '</p><div class="cpick__list">' +
+      o.groups().map(function (p) {
+        var cs = p.items.filter(function (c) { return !q || c.name.indexOf(q) >= 0; });
         if (!cs.length) return "";
-        return '<div class="cpick__g"><b>' + FM.esc(p.name) + "</b><div>" + cs.map(function (c) {
+        return '<div class="cpick__g">' + (p.name ? "<b>" + FM.esc(p.name) + "</b>" : "") + "<div>" + cs.map(function (c) {
           var i = picked.indexOf(c.id);
           return '<button type="button" data-c="' + FM.esc(c.id) + '" class="' + (i >= 0 ? "is-on" : "") + '">' + (i >= 0 ? "<i>" + FM.fa(i + 1) + "</i>" : "") + FM.esc(c.name) + " <small>" + FM.fa(c.n || 0) + "</small></button>";
         }).join("") + "</div></div>";
-      }).join("") + '</div><div class="cpick__foot"><button type="button" class="cpick__clear">پاک کردن شهرها</button><button type="button" class="cpick__ok">تأیید</button></div>';
+      }).join("") + '</div><div class="cpick__foot"><button type="button" class="cpick__clear">پاک کردن</button><button type="button" class="cpick__ok">تأیید</button></div>';
+    panel.querySelector(".cpick__list").scrollTop = y;
     var inp = panel.querySelector(".cpick__q");
     inp.addEventListener("input", function () { var pos = inp.selectionStart; render(); var n = panel.querySelector(".cpick__q"); n.focus(); n.setSelectionRange(pos, pos); });
   }
   function open(on) {
+    /* باز شدن یک کادر، کادر دیگر (استان/شهر) را می‌بندد */
+    if (on && FM.multiPicker.close) FM.multiPicker.close();
+    FM.multiPicker.close = on ? function () { open(false); } : null;
     panel.hidden = !on; btn.setAttribute("aria-expanded", on); field.classList.toggle("is-open", on);
     document.body.classList.toggle("cpick-open", on);   // دکمهٔ دستیار و «بالا» روی دکمهٔ تأیید نیفتند
     // «برگشت» گوشی/مرورگر فهرست را می‌بندد
@@ -422,10 +423,10 @@ FM.cityPicker = function (sel, onChange) {
     var c = e.target.closest("[data-c]");
     if (c) {
       var i = picked.indexOf(c.dataset.c);
-      if (i >= 0) picked.splice(i, 1); else if (picked.length < 8) picked.push(c.dataset.c);
-      render(); paintBtn(); onChange(picked.slice()); return;
+      if (i >= 0) picked.splice(i, 1); else if (picked.length < o.max) picked.push(c.dataset.c);
+      render(); paintBtn(); o.onChange(picked.slice()); return;
     }
-    if (e.target.closest(".cpick__clear")) { picked = []; render(); paintBtn(); onChange([]); return; }
+    if (e.target.closest(".cpick__clear")) { picked = []; render(); paintBtn(); o.onChange([]); return; }
     if (e.target.closest(".cpick__ok")) open(false);
   });
   document.addEventListener("click", function (e) { if (!panel.hidden && !field.contains(e.target)) open(false); });
@@ -433,7 +434,6 @@ FM.cityPicker = function (sel, onChange) {
   paintBtn();
   return {
     set: function (ids) { picked = (ids || []).slice(); paintBtn(); if (!panel.hidden) render(); },
-    province: function (p) { prov = p || ""; if (!panel.hidden) render(); },
     get: function () { return picked.slice(); },
     field: field,
     /* بعضی مرورگرهای گوشی گاهی کادر را نمی‌کشند (تا اسکرول یا تازه‌سازی)؛ با این، کادر دوباره نقاشی و دیده می‌شود */
@@ -443,6 +443,76 @@ FM.cityPicker = function (sel, onChange) {
       paintBtn();
       field.style.transform = "translateZ(0)";
       requestAnimationFrame(function () { field.style.transform = ""; });
+    },
+  };
+};
+
+/* فیلتر منطقهٔ صفحهٔ اول و صفحهٔ آسمان: استان(ها) ← شهر(ها) ← محله
+   بدون استان همهٔ شهرها؛ با یک یا چند استان فقط شهرهای همان‌ها */
+FM.regionFilter = function (selP, selC, selD, onChange) {
+  function regs() { return FM.data.regions || []; }
+  function scope() { var ps = FM.provIds(); return ps.length ? regs().filter(function (p) { return ps.indexOf(p.id) >= 0; }) : regs(); }
+  function option(v, l) { var x = document.createElement("option"); x.value = v; x.textContent = l; return x; }
+  function setProvs(ids) {
+    var old = FM.provIds(), added = ids.some(function (p) { return old.indexOf(p) < 0; });
+    /* استان تازه: کل استان می‌آید؛ حذف استان: شهرهای همان استان هم از انتخاب بیرون می‌روند */
+    var keep = added ? [] : FM.cityIds().filter(function (c) { var x = FM.cityById(c); return !ids.length || (x && ids.indexOf(x.province) >= 0); });
+    FM.region = { province: ids.join(","), city: keep.join(","), district: "" };
+    sync(); onChange();
+  }
+  function setCities(ids) { FM.region.city = ids.join(","); FM.region.district = ""; sync(); onChange(); }
+  /* اگر کادر چندانتخابی در مرورگری ساخته نشد، همان فهرست سادهٔ تک‌انتخابی می‌ماند */
+  function make(sel, o) {
+    try { return FM.multiPicker(sel, o); } catch (e) {
+      var f = sel.closest(".searchbar__field");
+      if (f) { f.style.display = ""; var n = f.nextElementSibling; if (n && n.classList.contains("cpick-field")) n.remove(); }
+      sel.addEventListener("change", function () { o.onChange(sel.value ? [sel.value] : []); });
+      return null;
+    }
+  }
+  var pOpt = { label: "استان", all: "همهٔ استان‌ها", unit: "استان", max: 31, onChange: setProvs,
+    hint: function () { return "یک یا چند استان را انتخاب کنید؛ بعد در کادر شهر فقط شهرهای همان‌ها می‌آید."; },
+    name: function (id) { return (regs().filter(function (p) { return p.id === id; })[0] || {}).name || id; },
+    groups: function () { return [{ name: "", items: regs().map(function (p) { return { id: p.id, name: p.name, n: p.cities.reduce(function (a, c) { return a + (c.n || 0); }, 0) }; }) }]; } };
+  var cOpt = { label: "شهر", all: "همهٔ شهرها", unit: "شهر", max: 8, onChange: setCities,
+    hint: function () { return (FM.provIds().length ? "شهرهای " + scope().map(function (p) { return p.name; }).join(" و ") + "؛ " : "") + "چند شهر را هم می‌شود با هم انتخاب کرد؛ نتیجه به ترتیب انتخاب شماست."; },
+    name: function (id) { return (FM.cityById(id) || {}).name || id; },
+    groups: function () { return scope().map(function (p) { return { name: p.name, items: p.cities }; }); } };
+  var pp = make(selP, pOpt), cp = make(selC, cOpt);
+  function sync() {
+    if (pp) pp.set(FM.provIds());
+    else {
+      selP.innerHTML = ""; selP.appendChild(option("", pOpt.all));
+      regs().forEach(function (p) { selP.appendChild(option(p.id, p.name)); });
+      selP.value = FM.provIds()[0] || "";
+    }
+    var ids = FM.cityIds();
+    if (cp) cp.set(ids);
+    else {
+      selC.innerHTML = ""; selC.disabled = false; selC.appendChild(option("", cOpt.all));
+      scope().forEach(function (p) { p.cities.forEach(function (c) { selC.appendChild(option(c.id, c.name)); }); });
+      selC.value = ids[0] || "";
+    }
+    var c = ids.length === 1 ? FM.cityById(ids[0]) : null;   // محله فقط با یک شهر
+    selD.innerHTML = ""; selD.appendChild(option("", "همهٔ محله‌ها"));
+    if (c) c.districts.forEach(function (d) { selD.appendChild(option(d.id, d.name)); });
+    selD.disabled = !c; selD.value = c ? FM.region.district || "" : "";
+  }
+  selD.addEventListener("change", function () { FM.region.district = selD.value; onChange(); });
+  sync();
+  return {
+    sync: sync,
+    /* فقط استان و شهرهایی که در این نسخه داده دارند (دکمه‌های آماده مثل «تهران و البرز») */
+    pick: function (provs, cities) {
+      FM.region = { province: String(provs || "").split(",").filter(function (x) { return regs().some(function (p) { return p.id === x; }); }).join(","),
+        city: String(cities || "").split(",").filter(function (x) { return x && FM.cityById(x); }).join(","), district: "" };
+      sync(); onChange();
+    },
+    /* کادری که مرورگر از صفحه انداخته از نو ساخته می‌شود؛ بقیه دوباره نقاشی می‌شوند */
+    heal: function () {
+      if (pp) { if (!document.contains(pp.field)) pp = make(selP, pOpt); else pp.repaint(); }
+      if (cp) { if (!document.contains(cp.field)) cp = make(selC, cOpt); else cp.repaint(); }
+      sync();
     },
   };
 };

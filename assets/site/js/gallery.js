@@ -18,44 +18,7 @@
   var allCount = document.getElementById("allCount");
   var hasFilters = !!(selProvince && selCity && selDistrict);
 
-  function option(v, l) { var o = document.createElement("option"); o.value = v; o.textContent = l; return o; }
-  function findProvince(id) { return FM.data.regions.filter(function (p) { return p.id === id; })[0] || null; }
-  function findCity(pid, cid) { var p = findProvince(pid); return p ? p.cities.filter(function (c) { return c.id === cid; })[0] || null : null; }
-
-  function fillProvinces() {
-    if (!hasFilters) return;
-    selProvince.innerHTML = ""; selProvince.appendChild(option("", "همهٔ استان‌ها"));
-    FM.data.regions.forEach(function (p) { selProvince.appendChild(option(p.id, p.name)); });
-  }
-  var picker = null;
-  function fillCities() {
-    if (!picker && !selCity.dataset.plain) {
-      try {
-        picker = FM.cityPicker(selCity, function (ids) {
-          FM.region.city = ids.join(","); FM.region.district = "";
-          fillDistricts(); refresh();
-        });
-      } catch (e) {
-        // اگر انتخاب چندشهری در این مرورگر کار نکرد، همان فهرست ساده (یک شهر) نمایش داده می‌شود
-        picker = null; selCity.dataset.plain = "1";
-        var pf = document.querySelector(".cpick-field"); if (pf) pf.remove();
-        var f0 = selCity.closest(".searchbar__field"); if (f0) f0.style.display = "";
-        selCity.hidden = false;
-        selCity.addEventListener("change", function () { FM.region.city = selCity.value; FM.region.district = ""; fillDistricts(); refresh(); });
-      }
-    }
-    if (picker) { picker.province(FM.region.province); picker.set(FM.cityIds(FM.region)); return; }
-    selCity.innerHTML = ""; selCity.appendChild(option("", "همهٔ شهرها"));
-    var pv = findProvince(FM.region.province);
-    if (pv) { pv.cities.forEach(function (c) { selCity.appendChild(option(c.id, c.name)); }); selCity.disabled = false; }
-    else selCity.disabled = true;
-  }
-  function fillDistricts() {
-    selDistrict.innerHTML = ""; selDistrict.appendChild(option("", "همهٔ محله‌ها"));
-    var ids = FM.cityIds(FM.region), c = ids.length === 1 ? FM.cityById(ids[0]) : null;   // محله فقط با یک شهر
-    if (c) { c.districts.forEach(function (d) { selDistrict.appendChild(option(d.id, d.name)); }); selDistrict.disabled = false; }
-    else selDistrict.disabled = true;
-  }
+  var rf = null;   // فیلتر استان ← شهر ← محله (FM.regionFilter در data.js، مشترک با صفحهٔ آسمان)
 
   var E = FM.esc;
   /* نتیجهٔ فیلتر منطقه از خود سرور خوانده می‌شود (همهٔ آگهی‌های سنجیده‌شدهٔ آن منطقه، نه فقط ویترین) */
@@ -87,7 +50,7 @@
     return q;
   }
   function searchUrl() {
-    var q = queryOf({ sort: "score" });
+    var q = queryOf({ sort: "score", province: FM.region.province });   // دامنهٔ استان برای فهرست شهرهای صفحهٔ جست‌وجو می‌ماند
     return "/app.html#/s?" + Object.keys(q).map(function (k) { return k + "=" + encodeURIComponent(q[k]); }).join("&");
   }
   if (advPanel && advToggle) {
@@ -176,10 +139,7 @@
     FM.region = { province: st.region.province || "", city: st.region.city || "", district: st.region.district || "" };
     ADV = st.adv || {};
     if (!anyFilter()) return false;
-    selProvince.value = FM.region.province;
-    fillCities(); fillDistricts();
-    selDistrict.value = FM.region.district;
-    if (selCity.dataset.plain) selCity.value = FM.region.city;
+    rf.sync();
     if (advPanel) {
       advPanel.querySelectorAll(".advf__chips").forEach(function (box) {
         var k = box.dataset.adv, v = ADV[k];
@@ -263,7 +223,7 @@
 
   function matchesRegion(p) {
     var r = FM.region;
-    if (r.province && p.region.province !== r.province) return false;
+    if (r.province && FM.provIds(r).indexOf(p.region.province) < 0) return false;
     if (r.city && FM.cityIds(r).indexOf(p.region.city) < 0) return false;
     if (r.district && p.region.district !== r.district) return false;
     return true;
@@ -306,32 +266,16 @@
   }
 
   if (hasFilters) {
-    fillProvinces(); fillCities(); fillDistricts(); applyFilterUI();
+    rf = FM.regionFilter(selProvince, selCity, selDistrict, function () { refresh(); }); applyFilterUI();
     /* کادر شهر: هر بار که فیلتر به دید می‌آید یا کاربر به صفحه برمی‌گردد، کادر وارسی و دوباره نقاشی می‌شود؛
        اگر به هر دلیلی از صفحه افتاده بود، از نو ساخته می‌شود */
-    var healCity = function () {
-      if (!picker) return;
-      if (!document.contains(picker.field)) { picker = null; fillCities(); return; }
-      picker.repaint();
-    };
+    var healCity = function () { rf.heal(); };
     var hf = document.getElementById("homefilter");
     if (hf && "IntersectionObserver" in window) new IntersectionObserver(function (es) { if (es[0].isIntersecting) healCity(); }, { threshold: 0.05 }).observe(hf);
     addEventListener("pageshow", healCity);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) healCity(); });
 
-    selProvince.addEventListener("change", function () {
-      FM.region.province = selProvince.value;
-      if (picker) picker.province(FM.region.province);
-      if (!FM.cityIds(FM.region).length) refresh();
-    });
-    selDistrict.addEventListener("change", function () {
-      FM.region.district = selDistrict.value;
-      refresh();
-    });
-    btnReset.addEventListener("click", function () {
-      FM.region = { province: "", city: "", district: "" };
-      selProvince.value = ""; fillCities(); fillDistricts(); refresh();
-    });
+    btnReset.addEventListener("click", function () { rf.pick("", ""); });
     if (allBtn) allBtn.href = searchUrl();
   }
 
@@ -346,13 +290,7 @@
   if (vcats) vcats.addEventListener("click", function (e) {
     var b = e.target.closest("button[data-vp]"); if (!b) return;
     vcats.querySelectorAll("button").forEach(function (x) { x.classList.toggle("is-on", x === b); });
-    FM.region = { province: b.dataset.vp || "", city: b.dataset.vc || "", district: "" };
-    if (hasFilters) {
-      selProvince.value = FM.region.province;
-      fillCities(); fillDistricts();
-      if (selCity.dataset.plain) selCity.value = FM.region.city;
-    }
-    refresh();
+    if (rf) rf.pick(b.dataset.vp, b.dataset.vc);
   });
 
   /* ---------- گالری ستونی ---------- */

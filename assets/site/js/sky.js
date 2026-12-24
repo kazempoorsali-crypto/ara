@@ -19,44 +19,6 @@
 
   FM.region = { province: "", city: "", district: "" };
   FM.theme = document.documentElement.getAttribute("data-theme") || "dark";
-  function option(v, l) { var o = document.createElement("option"); o.value = v; o.textContent = l; return o; }
-  function findProvince(id) { return FM.data.regions.filter(function (p) { return p.id === id; })[0] || null; }
-  function findCity(pid, cid) { var p = findProvince(pid); return p ? p.cities.filter(function (c) { return c.id === cid; })[0] || null : null; }
-
-  function fillProvinces() {
-    selProvince.innerHTML = ""; selProvince.appendChild(option("", "همهٔ استان‌ها"));
-    FM.data.regions.forEach(function (p) { selProvince.appendChild(option(p.id, p.name)); });
-  }
-  var picker = null;
-  function fillCities() {
-    if (!picker && !selCity.dataset.plain) {
-      try {
-        picker = FM.cityPicker(selCity, function (ids) {
-          FM.region.city = ids.join(","); FM.region.district = "";
-          fillDistricts(); apply();
-        });
-      } catch (e) {
-        // اگر انتخاب چندشهری در این مرورگر کار نکرد، همان فهرست ساده (یک شهر) نمایش داده می‌شود
-        picker = null; selCity.dataset.plain = "1";
-        var pf = document.querySelector(".cpick-field"); if (pf) pf.remove();
-        var f0 = selCity.closest(".searchbar__field"); if (f0) f0.style.display = "";
-        selCity.hidden = false;
-        selCity.addEventListener("change", function () { FM.region.city = selCity.value; FM.region.district = ""; fillDistricts(); apply(); });
-      }
-    }
-    if (picker) { picker.province(FM.region.province); picker.set(FM.cityIds(FM.region)); return; }
-    selCity.innerHTML = ""; selCity.appendChild(option("", "همهٔ شهرها"));
-    var pv = findProvince(FM.region.province);
-    if (pv) { pv.cities.forEach(function (c) { selCity.appendChild(option(c.id, c.name)); }); selCity.disabled = false; }
-    else selCity.disabled = true;
-  }
-  function fillDistricts() {
-    selDistrict.innerHTML = ""; selDistrict.appendChild(option("", "همهٔ محله‌ها"));
-    var ids = FM.cityIds(FM.region), c = ids.length === 1 ? FM.cityById(ids[0]) : null;   // محله فقط با یک شهر
-    if (c) { c.districts.forEach(function (d) { selDistrict.appendChild(option(d.id, d.name)); }); selDistrict.disabled = false; }
-    else selDistrict.disabled = true;
-  }
-
   function apply() {
     var label = FM.regionLabel(FM.region) || "ایران";
     statusEl.innerHTML = label === "ایران" ? "نمایش همهٔ مناطق تحت پوشش" : "نمایش بازار <b>" + label + "</b>";
@@ -86,15 +48,9 @@
     idle();   // در پیش‌بارگذاری (prerender) هم همین حالا، تا با کلیک کره آماده باشد
   })();
 
-  selProvince.addEventListener("change", function () {
-    FM.region.province = selProvince.value;
-    if (picker) picker.province(FM.region.province);
-    if (!FM.cityIds(FM.region).length) apply();
-  });
-  selDistrict.addEventListener("change", function () { FM.region.district = selDistrict.value; apply(); });
+  var rf = FM.regionFilter(selProvince, selCity, selDistrict, function () { apply(); });
   btnReset.addEventListener("click", function () {
-    FM.region = { province: "", city: "", district: "" };
-    selProvince.value = ""; fillCities(); fillDistricts(); apply();
+    rf.pick("", "");
     var on = vcats ? vcats.querySelector("button[data-vp='']") : null;
     if (vcats) vcats.querySelectorAll("button").forEach(function (x) { x.classList.toggle("is-on", x === on); });
   });
@@ -104,11 +60,7 @@
   if (vcats) vcats.addEventListener("click", function (e) {
     var b = e.target.closest("button[data-vp]"); if (!b) return;
     vcats.querySelectorAll("button").forEach(function (x) { x.classList.toggle("is-on", x === b); });
-    FM.region = { province: b.dataset.vp || "", city: b.dataset.vc || "", district: "" };
-    selProvince.value = FM.region.province;
-    fillCities(); fillDistricts();
-    if (selCity.dataset.plain) selCity.value = FM.region.city;
-    apply();
+    rf.pick(b.dataset.vp, b.dataset.vc);
   });
 
   /* ---------- فیلتر پیشرفته: همان فیلترهای جست‌وجوی کامل سایت؛
@@ -143,7 +95,7 @@
     }
     var cta = document.querySelector("[data-sky-cta]");
     if (cta) {
-      var r = FM.region, q = Object.assign({ opp: 1, sort: "score", province: r.city ? "" : r.province, city: r.city, district: r.district }, advParams());
+      var r = FM.region, q = Object.assign({ opp: 1, sort: "score", province: r.province, city: r.city, district: r.district }, advParams());
       Object.keys(q).forEach(function (k) { if (q[k] === "" || q[k] == null) delete q[k]; });
       cta.href = "/app.html#/s?" + Object.keys(q).map(function (k) { return k + "=" + encodeURIComponent(q[k]); }).join("&");
     }
@@ -203,7 +155,7 @@
     var r = FM.region, list = [];
     FM.data.regions.forEach(function (p) {
       var ids = FM.cityIds(r);
-      if (r.province && !ids.length && p.id !== r.province) return;
+      if (r.province && !ids.length && FM.provIds(r).indexOf(p.id) < 0) return;
       p.cities.forEach(function (c) {
         if (ids.length && ids.indexOf(c.id) < 0) return;
         c.districts.forEach(function (d) { if (!r.district || d.id === r.district) list.push({ d: d, city: c.name, cityId: c.id }); });
@@ -267,7 +219,6 @@
     }
   }
 
-  fillProvinces(); fillCities(); fillDistricts();
   /* با تغییر تم، کره و نقشهٔ زنده با همان تم دوباره بارگذاری می‌شوند */
   document.documentElement.addEventListener("fm:theme", function () {
     var f = document.getElementById("skyLive");

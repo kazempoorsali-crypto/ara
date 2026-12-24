@@ -662,6 +662,7 @@ dialog.fmx.dlg--auth { width: min(400px, calc(100vw - 24px)); }
   .searchbar > .searchbar__field.is-district { grid-column: 1 / -1; }
   .searchbar__reset { grid-column: 1 / -1; justify-self: center; }
   .cpick { right: auto; left: 0; width: calc(100vw - 32px); max-height: 56vh; }
+  .cpick-field--fProvince .cpick { right: 0; left: auto; }   /* ستون راست: پنجره از لبهٔ راست باز شود */
   .homefilter { padding-top: 1.4rem; }
   .advf__bar { margin-top: .6rem; }
   .advf__toggle { padding: 8px 16px; font-size: .9rem; }

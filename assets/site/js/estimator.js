@@ -13,7 +13,7 @@
   function opt(v, t, sel) { return '<option value="' + E(v) + '"' + (sel ? " selected" : "") + ">" + E(t) + "</option>"; }
   function provinces() {
     var list = regions.slice().sort(function (a, b) { return (b.n || 0) - (a.n || 0); });
-    var cur = (FM.region && FM.region.province) || (list[0] && list[0].id);
+    var cur = FM.provIds()[0] || (list[0] && list[0].id);
     selP.innerHTML = list.map(function (p) { return opt(p.id, p.name, p.id === cur); }).join("");
     cities();
   }

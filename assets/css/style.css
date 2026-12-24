@@ -1630,7 +1630,7 @@ html[dir="rtl"] .board { transform-origin: 30% 50%; }
 .sky--wide { overflow: visible; }
 .sky--wide::before, .sky--wide::after { border-radius: inherit; }
 .sky--wide .sky__stage { overflow: hidden; border-radius: 22px; margin-inline: 0; }
-.sky--wide .sky__cities { z-index: 900; }
+.sky--wide .sky__cities { z-index: 1002; }   /* فهرست شهر روی دکمه‌های نقشه (۱۰۰۰ و ۱۰۰۱) باز شود */
 .sky--wide .sky__cities .cb__panel { z-index: 901; }
 .adpin img + i { display: none; }
 .adpin.noimg img { display: none; } .adpin.noimg img + i { display: grid; }

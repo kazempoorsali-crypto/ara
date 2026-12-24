@@ -34,6 +34,8 @@ const DataLayer = (() => {
   async function json(r) { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "خطا"); return j; }
 
   async function search(f) {
+    // شهر انتخاب شده: نتیجه فقط همان شهرهاست؛ استان در نشانی فقط دامنهٔ فهرست شهرها را نگه می‌دارد
+    if (f.city && f.province) f = { ...f, province: "" };
     // نقطه‌های نقشه (تا ۳۰۰۰ مورد، چند صد کیلوبایت) فقط برای صفحهٔ جست‌وجو که نقشه دارد
     return json(await fetch("/api/listings?" + qs(f.points ? f : { ...f, points: "0" }), { headers: H() }));
   }
