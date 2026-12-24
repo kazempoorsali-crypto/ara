@@ -1,6 +1,6 @@
 ---
 name: human-voice-writing
-description: "Write and rewrite academic and professional prose in Persian or English so that it is fluent, easy to follow and does not read as machine-written, and clean AI artifacts, hidden characters and metadata from text, Word and PDF files. Use it from the first draft, not only at the end, for every thesis, dissertation, chapter, article, abstract, research report, reviewer response, email or post, and whenever the user says a text is stiff, disjointed, unclear, translated-sounding or AI-sounding. Runs together with q1-manuscript-master, q1-reviewer and thesis skills: they set the science and structure, this sets the prose. Triggers: پایان‌نامه، رساله، مقاله، فصل، چکیده، پاسخ به داوران، روان‌سازی، متن نامفهوم، متن ماشینی، انسانی‌سازی متن، طبیعی کردن متن، ویرایش فارسی، نیم‌فاصله، حذف نشانه‌های هوش مصنوعی، پاک‌سازی نویسه پنهان."
+description: "Write and rewrite academic and professional prose in Persian or English so that it is fluent, easy to follow and does not read as machine-written, clean AI artifacts and metadata, and set the layout of Word and PowerPoint files: alignment, right-to-left direction, brackets, decimals, footnotes, sharp figures. Use it from the first draft, not only at the end, for every thesis, dissertation, chapter, article, abstract, research report, reviewer response, email or post, and whenever the user says a text is stiff, disjointed, unclear, translated-sounding or AI-sounding. Runs together with q1-manuscript-master, q1-reviewer and thesis skills: they set the science and structure, this sets the prose. Triggers: پایان‌نامه، رساله، مقاله، فصل، چکیده، پاسخ به داوران، روان‌سازی، متن نامفهوم، متن ماشینی، انسانی‌سازی متن، طبیعی کردن متن، ویرایش فارسی، نیم‌فاصله، حذف نشانه‌های هوش مصنوعی، ترازبندی، راست‌چین، جاستیفای، پانویس، ممیز، کیفیت شکل."
 ---
 
 # Human-voice writing
@@ -81,6 +81,16 @@ When the user supplies a sample of their own writing, take from it the register,
 4. Run `python scripts/check_facts.py <original> <revised>` to confirm no figure or cited year was lost or added.
 5. Re-run the scripts on the result and report briefly what changed (counts before/after), plus any spot where a fix would require information you don't have.
 
+## Layout of Word and PowerPoint files
+
+Every .docx or .pptx you deliver gets a consistent layout without the user asking: title centred, body justified, tables aligned by content, Persian right-to-left and English left-to-right, brackets and punctuation on the right side, decimals and minus signs in the style of the language, figures sharp in Word and PDF. Read `references/layout.md` before building the file, and as the last step on the file run:
+
+```bash
+python scripts/layout_check.py <file.docx|pptx> --marks --fix <final file> [--profile venue.json]
+```
+
+A journal or university template goes before these defaults; put its wishes in a profile file and leave the skill unchanged. Figures go in as vector plus 600 dpi PNG with `scripts/figure_hq.py`.
+
 ## Watermarks and artifacts
 
 Run the cleaner on any file you deliver or that the user asks you to clean:
@@ -107,7 +117,8 @@ One pass, in this order:
 2. **First mentions.** Search for each term, abbreviation and symbol. Its first use must carry its meaning.
 3. **Scripts.** Run `check_flow.py` and `scan_patterns.py` (and `fa_lint.py` for Persian) and reread each flagged paragraph. Flags are places to look, not orders to rewrite.
 4. **Language.** Persian: person and tense, distance between subject and verb, chains of ezafe, sentences that follow English order. English: noun stacks, unclear pronouns, tense.
-5. **Meaning.** After a rewrite, run `check_facts.py`. Numbers, citations, terms and strength of claim match the source. No unsupported claim, no chatbot residue.
+5. **Layout.** For Word and PowerPoint, clean first, then `layout_check.py --marks --fix`, then look at the rendered pages.
+6. **Meaning.** After a rewrite, run `check_facts.py`. Numbers, citations, terms and strength of claim match the source. No unsupported claim, no chatbot residue.
 
 Report open gaps in the reasoning to the user separately; do not smooth them over.
 

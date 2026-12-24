@@ -103,7 +103,7 @@ class Builder:
             self.doc.para(f"[■ فایل شکل یافت نشد: {path}]", bold=True)
             self.empty_cells.append((f"شکل {self.n_figure}", "فایل تصویر", path))
             return
-        self.doc.figure(path, cap, width_cm=b.get("width_cm", 13))
+        self.doc.figure(path, cap, width_cm=b.get("width_cm", 15))
 
     def equation(self, b):
         self.n_eq += 1

@@ -7,6 +7,9 @@ python-docx به‌تنهایی راست‌به‌چپ درست تولید نم�
 w:bidiVisual در جدول. بدون فونت cs، ورد فارسی را با فونت لاتین رندر می‌کند و متن به‌هم
 می‌ریزد.
 
+تراز: ورد در پاراگراف bidi چپ و راست را جابه‌جا می‌خواند. مقدار LEFT یعنی «لبهٔ شروع» که در فارسی
+سمت راست است و RIGHT متن را به سمت چپ می‌برد. برای راست‌چین از START استفاده کنید، نه RIGHT.
+
 استفاده:
     from rtl_docx import RTLDoc
     d = RTLDoc(font="B Nazanin", size=13)
@@ -15,12 +18,19 @@ w:bidiVisual در جدول. بدون فونت cs، ورد فارسی را با �
     d.table(rows, header=["متغیر", "میانگین"], caption="جدول ۴-۱. آماره‌های توصیفی")
     d.save("outputs/فصل چهارم.docx")
 """
+import os
+
 from docx import Document
 from docx.shared import Pt, Cm, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
+
+from figure_hq import add_svg
+from layout_check import repair
+
+START = WD_ALIGN_PARAGRAPH.LEFT  # در پاراگراف bidi یعنی سمت راست صفحه
 
 PERSIAN_DIGITS = str.maketrans("0123456789.", "۰۱۲۳۴۵۶۷۸۹٫")
 
@@ -132,7 +142,8 @@ class RTLDoc:
 
     def heading(self, text, level=2):
         sizes = {1: self.size + 5, 2: self.size + 3, 3: self.size + 1, 4: self.size}
-        p = self._rtl_para(align=WD_ALIGN_PARAGRAPH.RIGHT)
+        p = self._rtl_para(align=WD_ALIGN_PARAGRAPH.CENTER if level == 1 else START)
+        _set(p._p.get_or_add_pPr(), "w:outlineLvl", **{"w:val": str(level - 1)})
         p.paragraph_format.space_before = Pt(12)
         p.paragraph_format.keep_with_next = True
         self._rtl_run(p, text, bold=True, size=sizes.get(level, self.size))
@@ -149,7 +160,7 @@ class RTLDoc:
         return p
 
     def source_note(self, text="منبع: یافته‌های پژوهش"):
-        p = self._rtl_para(align=WD_ALIGN_PARAGRAPH.RIGHT)
+        p = self._rtl_para(align=START)
         p.paragraph_format.space_after = Pt(10)
         p.paragraph_format.first_line_indent = None
         self._rtl_run(p, text, size=self.size - 2)
@@ -256,10 +267,16 @@ class RTLDoc:
 
     # ---------- شکل ----------
 
-    def figure(self, image_path, caption, width_cm=13):
+    def figure(self, image_path, caption, width_cm=15):
         p = self._rtl_para(align=WD_ALIGN_PARAGRAPH.CENTER)
         p.paragraph_format.first_line_indent = None
-        p.add_run().add_picture(image_path, width=Cm(width_cm))
+        p.paragraph_format.keep_with_next = True
+        p.paragraph_format.line_spacing = 1.0
+        pic = p.add_run().add_picture(image_path, width=Cm(width_cm))
+        vector = os.path.splitext(image_path)[0] + ".embed.svg"
+        if os.path.exists(vector):  # نسخهٔ برداری: در ورد و PDF تیز می‌ماند
+            blip = next(pic._inline.iter(qn("a:blip")))
+            add_svg(self.doc.part, blip, vector)
         self.caption(caption, above=False)
         self.source_note()
         return p
@@ -269,4 +286,6 @@ class RTLDoc:
 
     def save(self, path):
         self.doc.save(path)
+        # تراز، جهت پرانتز و نقطه، ممیز، علامت منفی و ترتیب ویژگی‌ها را یک‌جا مرتب می‌کند
+        repair(path, path)
         return path

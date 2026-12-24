@@ -1,14 +1,19 @@
 # -*- coding: utf-8 -*-
 """
-تولید شکل‌های فصل چهارم به دو صورت هم‌زمان:
+تولید شکل‌های فصل چهارم به سه صورت هم‌زمان:
 
   1. SVG با متن واقعی و قابل ویرایش (svg.fonttype = 'none'). متن به path تبدیل
      نمی‌شود، پس در ایلاستریتور و اینکسکیپ قابل ویرایش می‌ماند.
-  2. PNG با رزولوشن بالا برای جاسازی در فایل Word.
+  2. نسخهٔ .embed.svg با حروف برداری برای جاسازی در Word و PowerPoint؛ در هر بزرگ‌نمایی و در
+     PDF تیز می‌ماند و به نصب بودن فونت روی رایانهٔ مقصد وابسته نیست.
+  3. PNG با ۶۰۰ نقطه در اینچ، برای نسخه‌های قدیمی Word که SVG را نشان نمی‌دهند.
+
+عرض پیش‌فرض شکل ۱۵ سانتی‌متر، یعنی اندازهٔ واقعی در صفحه است تا شکل در Word بزرگ یا کوچک نشود.
 
 نکته فارسی: در SVG متن خام و بدون شکل‌دهی نوشته می‌شود، چون شکل‌دهی و راست‌به‌چپ‌سازی کار
-نمایشگر SVG است و اگر از پیش شکل‌دهی شود، متن دیگر قابل ویرایش نخواهد بود. برای PNG، اگر
-arabic_reshaper و python-bidi موجود باشند، متن شکل‌دهی می‌شود تا در Word درست دیده شود.
+نمایشگر SVG است و اگر از پیش شکل‌دهی شود، متن دیگر قابل ویرایش نخواهد بود. در دو نسخهٔ دیگر
+matplotlib از نسخهٔ 3.11 خودش حروف را به هم می‌چسباند؛ در نسخه‌های قدیمی‌تر arabic_reshaper و
+python-bidi لازم است.
 
 اجرا:
     python3 figure_svg.py --spec figures.json --out outputs/figures/
@@ -41,10 +46,14 @@ warnings.filterwarnings("ignore", module="matplotlib")
 import matplotlib.pyplot as plt
 import numpy as np
 
+from figure_hq import flatten
+
 # متن در SVG به path تبدیل نشود
 plt.rcParams["svg.fonttype"] = "none"
 plt.rcParams["axes.unicode_minus"] = False
 
+# نسخهٔ 3.11 به بعد خودش فارسی را شکل می‌دهد؛ شکل‌دهی دوباره متن را وارونه می‌کند
+_NATIVE = tuple(int(x) for x in matplotlib.__version__.split(".")[:2]) >= (3, 11)
 try:
     import arabic_reshaper
     from bidi.algorithm import get_display
@@ -59,7 +68,7 @@ PALETTE = ["#2F5597", "#C00000", "#548235", "#BF8F00", "#7030A0", "#00707C"]
 
 def shape(text, for_png):
     """برای PNG شکل‌دهی می‌کند؛ برای SVG متن را دست‌نخورده برمی‌گرداند."""
-    if not for_png or not _SHAPE or not isinstance(text, str):
+    if not for_png or _NATIVE or not _SHAPE or not isinstance(text, str):
         return text
     return get_display(arabic_reshaper.reshape(text))
 
@@ -71,7 +80,7 @@ def _draw(spec, for_png):
     S = lambda t: shape(t, for_png and lang == "fa")
 
     kind = spec["kind"]
-    fig, ax = plt.subplots(figsize=tuple(spec.get("figsize", (7.5, 4.5))), dpi=150)
+    fig, ax = plt.subplots(figsize=tuple(spec.get("figsize", (5.9, 3.6))), dpi=150)
 
     if kind in ("bar", "hbar"):
         cats = [S(c) for c in spec["categories"]]
@@ -103,9 +112,9 @@ def _draw(spec, for_png):
                wedgeprops={"edgecolor": "white", "linewidth": 1})
         ax.axis("equal")
     elif kind == "box":
-        ax.boxplot(spec["groups"], labels=[S(c) for c in spec["categories"]],
-                   patch_artist=True,
+        ax.boxplot(spec["groups"], patch_artist=True,
                    boxprops={"facecolor": PALETTE[0], "alpha": 0.6})
+        ax.set_xticklabels([S(c) for c in spec["categories"]])
     elif kind == "hist":
         ax.hist(spec["values"], bins=spec.get("bins", 15), color=PALETTE[0],
                 edgecolor="black", linewidth=0.5)
@@ -149,7 +158,12 @@ def build(spec, outdir):
     # PNG: متن شکل‌دهی‌شده برای Word
     fig = _draw(spec, for_png=True)
     png = os.path.join(outdir, f"شکل {fid}.png")
-    fig.savefig(png, format="png", dpi=300, bbox_inches="tight")
+    fig.savefig(png, format="png", dpi=600, bbox_inches="tight")
+    plt.rcParams["svg.fonttype"] = "path"
+    vec = os.path.join(outdir, f"شکل {fid}.embed.svg")
+    fig.savefig(vec, format="svg", bbox_inches="tight")
+    plt.rcParams["svg.fonttype"] = "none"
+    flatten(vec)
     plt.close(fig)
     return svg, png
 
@@ -160,7 +174,7 @@ def main():
     ap.add_argument("--out", default="outputs/figures")
     a = ap.parse_args()
     specs = json.load(open(a.spec, encoding="utf-8"))
-    if not _SHAPE:
+    if not _SHAPE and not _NATIVE:
         print("هشدار: arabic_reshaper/python-bidi نصب نیست؛ متن فارسی در PNG ممکن است "
               "ناپیوسته دیده شود. نصب: pip install --break-system-packages "
               "arabic_reshaper python-bidi")

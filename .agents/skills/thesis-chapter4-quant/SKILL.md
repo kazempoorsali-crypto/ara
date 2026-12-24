@@ -141,7 +141,10 @@ Deliverables, all into `outputs/`:
 2. `Chapter4_Analysis.docx` — the results rendered in the chosen software's output style.
 3. The runnable script — `chapter4_analysis.py`, and `.sps` / `.do` / `.R` when that
    software was requested. Commented in Persian, top to bottom executable.
-4. `figures/*.svg` — every figure also standalone, **text as real text, never converted to
+4. Figures inside the Word file are vector with a 600 dpi PNG fallback, drawn at printed width, so they stay
+   sharp in Word and in the PDF. For a diagram drawn as SVG by hand, make both versions with
+   `scripts/figure_hq.py make fig.svg --width-cm 15`; the builder picks up `<name>.embed.svg` next to the PNG.
+   `figures/*.svg` — every figure also standalone, **text as real text, never converted to
    paths**, plus embedded copies inside the Word file. English-labelled figures use Times
    New Roman.
 5. `گزارش یکپارچگی.md` — every empty cell, every assumption violation, every place the data
@@ -169,6 +172,9 @@ Convert both Word files to PDF and look at them:
 ```bash
 soffice --headless --convert-to pdf --outdir /tmp/check outputs/*.docx
 ```
+
+The chapter builder already runs `scripts/layout_check.py` (alignment, bracket direction, decimal sign, minus
+sign). For a file edited afterwards run it again: `python3 scripts/layout_check.py in.docx --marks --fix out.docx`.
 
 Then verify, by actually checking and not by assuming: RTL direction holds in paragraphs and
 tables; no Latin-numeral leakage in Persian text; table and figure numbers are sequential
