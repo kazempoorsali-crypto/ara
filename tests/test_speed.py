@@ -91,6 +91,15 @@ for n in ("earth-day", "earth-night", "iran-day", "iran-night"):
 libs = [f for f in ("index.html", "sky.html", "account.html", "app.html") if re.search(r"gsap|lenis|ScrollTrigger|three\.module", front[ROOT / f])]
 check(f"صفحه‌ها به کتابخانهٔ انیمیشن وابسته نیستند {libs}", not libs)
 check("کتابخانهٔ نقشه فقط هنگام نیاز بار می‌شود", 'type="text/lazy-map"' in front[ROOT / "app.html"] and 'rel="lazy-map"' in front[ROOT / "app.html"])
+import threading  # noqa: E402
+slow = A.App.__new__(A.App)
+slow._counts, slow._counts_lock = {"val": None, "at": 0, "took": 0, "busy": False, "done": threading.Event()}, threading.Lock()
+slow.COUNTS_WAIT, slow._count_all = 0.2, lambda: time.sleep(1) or {"stats": {"total": 7}, "by_source": {}, "pending_details": 0, "districts": 0}
+t0 = time.time()
+first = slow.admin_counts()
+check("ورود به پنل منتظر شمارش کند نمی‌ماند", time.time() - t0 < 0.8 and first["counting"] and first["stats"]["total"] == 0)
+time.sleep(1.2)
+check("شمارش پس از آماده شدن دیده می‌شود", slow.admin_counts()["stats"]["total"] == 7 and not slow.admin_counts()["counting"])
 cfg_src = (ROOT / "server/app.py").read_text(encoding="utf-8").split("def public_config", 1)[1].split("\ndef ", 1)[0]
 check("گزارش سنگین ارزش‌گذاری در تنظیمات عمومی نیست", "valuation_info" not in cfg_src)
 print(f"\nهمهٔ {ok} بررسی سرعت گذشت")

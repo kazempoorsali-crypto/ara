@@ -78,25 +78,36 @@
       <input class="input" type="password" name="pw" placeholder="رمز" required minlength="6" autocomplete="${setup ? "new-password" : "current-password"}">
       ${setup ? '<input class="input" type="password" name="pw2" placeholder="تکرار رمز" required minlength="6" autocomplete="new-password">' : ""}
       <button class="btn btn--ink btn--lg">${setup ? "ذخیره و ورود" : "ورود"}</button>
+      <p class="note" data-err role="alert" hidden></p>
       <a class="btn btn--ghost" href="./">بازگشت به سایت</a>
     </form></div>`;
     $("#lf").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const f = e.target;
+      const f = e.target, btn = f.querySelector("button"), out = f.querySelector("[data-err]");
       if (setup && f.pw.value !== f.pw2.value) { toast("رمزها یکسان نیستند"); return; }
+      out.hidden = true; btn.disabled = true; btn.textContent = "در حال ورود…";
       try {
         const r = await fetch("api/admin/" + (setup ? "setup" : "login"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: f.pw.value }) });
-        const j = await r.json();
-        if (!r.ok) throw new Error(j.error);
-        token = j.token; sessionStorage.setItem("ara-admin", token); load();
-      } catch (err) { toast(err.message || "ورود ناموفق"); }
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || `سرور پاسخ درستی نداد (کد ${r.status})`);
+        token = j.token; sessionStorage.setItem("ara-admin", token); btn.textContent = "رمز درست بود؛ پنل باز می‌شود…"; await load();
+      } catch (err) {
+        out.textContent = err instanceof TypeError ? "ارتباط با سرور قطع شد؛ دوباره بزنید." : err.message || "ورود ناموفق"; out.hidden = false;   // پیام می‌ماند تا خوانده شود
+        btn.disabled = false; btn.textContent = setup ? "ذخیره و ورود" : "ورود";
+      }
     });
   }
 
   /* ---------- اسکلت ---------- */
   const TABS = [["dash", "داشبورد"], ["visits", "بازدید سایت"], ["ingest", "دریافت آگهی‌ها"], ["valuation", "ارزش‌گذاری و امتیاز"], ["excluded", "آگهی‌های کنارگذاشته"], ["users", "کاربران و پرداخت‌ها"], ["support", "پشتیبانی و تیکت‌ها"], ["flags", "گزارش‌های کاربران"], ["articles", "مقاله‌ها و سئو"], ["billing", "اشتراک، درگاه و پیامک"], ["site", "تنظیمات سایت"], ["security", "رمز عبور"]];
   async function load() {
-    try { S = await api("admin/state"); } catch (e) { if (e.message !== "401") toast(e.message); return; }
+    try { S = await api("admin/state"); } catch (e) {
+      if (e.message === "401") return;
+      if (S) { toast(e.message); return; }
+      $("#root").innerHTML = `<div class="login"><form id="rt"><h2 style="font-size:20px">پنل باز نشد</h2><p class="note" role="alert">${esc(e instanceof TypeError ? "ارتباط با سرور قطع شد." : e.message)}</p><button class="btn btn--ink btn--lg">تلاش دوباره</button></form></div>`;
+      $("#rt").addEventListener("submit", (ev) => { ev.preventDefault(); ev.target.querySelector("button").disabled = true; load(); });
+      return;
+    }
     $("#root").innerHTML = `<div class="adm">
       <aside class="side">
         <a class="brand" href="./" target="_blank"><svg class="brand__mark" viewBox="0 0 48 48"><rect width="48" height="48" rx="14" fill="#fffdf9" fill-opacity=".08"/><path d="M10 31c4.5-3.4 9-3.4 13.5 0s9 3.4 13.5 0" stroke="#7fc7a6" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M14 25l10-10 10 10" stroke="#fffdf9" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="35" cy="13" r="3.4" fill="#e0531f"/></svg><span class="brand__txt"><b>${esc(S.site.name)}</b><small>پنل مدیریت</small></span></a>
@@ -135,6 +146,8 @@
     if (S.billing.test_mode) missing.push("خاموش کردن «حالت آزمایشی پرداخت» (از اینترنت کار نمی‌کند، ولی پیش از انتشار خاموشش کنید)");
     main().innerHTML = `<h1>داشبورد</h1><p class="muted">نمای کلی سایت و موتور دریافت آگهی${S.version ? ` · نسخهٔ نصب‌شده: <bdi dir="ltr">v ${esc(S.version.replace("|", " — "))}</bdi>` : ""}</p>
       ${missing.length ? `<div class="note" style="margin-bottom:18px">برای شروع: ${missing.join("، ")} را در بخش «اشتراک، درگاه و پیامک» تنظیم کنید.</div>` : ""}
+      ${S.disk_free != null && S.disk_free < 2e9 ? `<div class="note" role="alert" style="margin-bottom:18px"><b>فضای دیسک سرور رو به اتمام است: ${fa(Math.round(S.disk_free / 1e6))} مگابایت مانده.</b> اگر پر شود، آگهی تازه و نسخهٔ تازه نصب نمی‌شود.</div>` : ""}
+      ${S.counting ? '<p class="hint">آگهی‌ها در حال شمارش‌اند؛ عددها چند لحظه دیگر می‌آیند.</p>' : ""}
       ${modeBox()}
       ${autoBox(S.autoupdate)}
       <div class="kpis">
