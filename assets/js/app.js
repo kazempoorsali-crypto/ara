@@ -3,7 +3,6 @@ const App = (() => {
   "use strict";
   const { $, $$, esc, fa, faY, num, store, money, toast, icon, pct } = UI;
   // عکس‌های ثابت سایت با WebP (سبک‌تر و سریع‌تر)؛ مرورگرهای خیلی قدیمی همان JPG را می‌گیرند
-  const IMGX = (() => { try { return document.createElement("canvas").toDataURL("image/webp").startsWith("data:image/webp") ? "webp" : "jpg"; } catch { return "jpg"; } })();
   const state = { favs: new Set(store.get("favs", [])), compare: [], map: null, layer: null, markers: {} };
   const view = () => $("#view");
   let cfg = null;
@@ -248,7 +247,7 @@ const App = (() => {
     if (initLive.io) { initLive.io.disconnect(); initLive.io = null; }
     if (!$("#sky")) return;
     const mode = opts.mode || "home";
-    // صفحهٔ جست‌وجو: کرهٔ سه‌بعدی (حدود ۴۰۰ کیلوبایت) فقط وقتی نزدیک دید کاربر است دانلود می‌شود
+    // صفحهٔ جست‌وجو: کره فقط وقتی نزدیک دید کاربر است دانلود می‌شود
     if (mode === "search" && !opts.seen && "IntersectionObserver" in window) {
       const io = initLive.io = new IntersectionObserver((es) => {
         if (!es.some((e) => e.isIntersecting)) return;
@@ -259,9 +258,9 @@ const App = (() => {
     }
     if (!webglOK() || matchMedia("(prefers-reduced-motion: reduce)").matches) { drawSky(st, opts.sel || {}); return; }
     const V = (($('script[src*="assets/js/app.js"]') || {}).src || "").split("?v=")[1] || "";
-    // نمایش آنی: تا کرهٔ سه‌بعدی آماده شود، تصویر سبک همان کره (۱۰۲۴ پیکسلی) با چرخش آرام نشان داده می‌شود
+    // نمایش آنی: تا کرهٔ سه‌بعدی آماده شود، تصویر همان کره نشان داده می‌شود
     const tone = dark() ? "night" : "day", liteGlobe = document.documentElement.classList.contains("lite");
-    const posterUrl = `/assets/vendor/globe/earth-${tone}-1024.${IMGX}`;
+    const posterUrl = `/assets/vendor/globe/earth-${tone}.webp`;
     const putPoster = () => { const st0 = $("#skyStage"); if (st0 && !st0.querySelector(".globe-poster")) st0.insertAdjacentHTML("beforeend", `<div class="globe-poster" aria-hidden="true"><i style="background-image:url('${posterUrl}')"></i></div>`); };
     putPoster();
     try {
@@ -282,8 +281,6 @@ const App = (() => {
       live = L0;
       L0.globe = await mod.mountGlobe($("#skyGlobe"), {
         cities, day: !dark(), lite: liteGlobe,
-        // صفحهٔ کوچک یا سیستم ضعیف: بافت ۲۰۴۸ پیکسلی (سبک‌تر)؛ دسکتاپ: بافت کامل
-        textureUrl: liteGlobe || innerWidth < 760 || document.documentElement.classList.contains("embed") ? `/assets/vendor/globe/earth-${tone}-2048.${IMGX}` : `/assets/vendor/globe/earth-${tone}.${IMGX}`,
         // بار اول: شهر انتخاب و فیلتر می‌شود و نقشه‌اش همین‌جا باز می‌شود؛ زدن دوباره روی همان شهر: صفحهٔ فرصت‌های آن شهر
         onPick: (c) => {
           if (L0.sel && L0.sel.ids.length === 1 && L0.sel.ids[0] === c.id) return liveOpenCity(L0, c.id);
@@ -418,7 +415,8 @@ const App = (() => {
   async function liveShowMap(L0) {
     const sel = L0.sel;
     if (!sel || !$("#skyMap")) return;
-    const reps = await L0.pending;
+    let reps;
+    try { [reps] = await Promise.all([L0.pending, UI.leaflet()]); } catch (e) { if ($("#skyTitle")) $("#skyTitle").textContent = "نقشه بار نشد؛ شهر را دوباره بزنید"; return; }
     if (sel.token !== L0.token || !$("#skyMap")) return;
     const multi = reps.filter((r) => r.ds.length).length > 1;
     const ds = reps.flatMap((r) => r.ds.map((d) => ({ ...d, city: r.c }))).sort((a, b) => b.n - a.n).slice(0, 160);
@@ -1269,9 +1267,13 @@ const App = (() => {
           </div>
         </div>
       </div>`;
-      state.map = UI.makeMap($("#map"));
       state.markers = {};
-      if (state.map) { state.layer = L.layerGroup().addTo(state.map); state.map.on("zoomend", () => drawMap(lastPoints, false)); }
+      state.map = null;
+      UI.whenMap($("#map"), {}, (map) => {
+        state.map = map; state.layer = L.layerGroup().addTo(map);
+        map.on("zoomend", () => drawMap(lastPoints, false));
+        drawMap(lastPoints, true);
+      });
       $("#sq").addEventListener("submit", (e) => {
         e.preventDefault();
         const v = $("#sqInput").value.trim();
@@ -1987,7 +1989,7 @@ const App = (() => {
           <section class="block"><h2>پیش از معامله</h2><ul class="check">${["دیدن اصل سند و تطبیق مشخصات با ملک", "استعلام وضعیت حقوقی، رهن و توقیف", "پایان‌کار و پروانه ساخت (ملک نوساز)", "بدهی عوارض، آب، برق و گاز", l.deal === "rent" ? "دریافت کد رهگیری اجاره‌نامه" : "تنظیم قرارداد با کد رهگیری"].map((x) => `<li>${x}</li>`).join("")}</ul></section>
           ${similarSection(l)}
         </div>
-        <aside class="agent" id="agent" data-lenis-prevent>
+        <aside class="agent" id="agent">
           <div class="desktop-only">${valuationCard(l)}</div>
           ${divarBtn}
           ${contactBox(l, c)}
@@ -2004,8 +2006,7 @@ const App = (() => {
     document.body.classList.add("has-mcta");
     document.title = `${l.title} | ${cfg.site.name}`;
     const cc = UI.cityOf(l.city_key), pos = l.latlng_exact || !cc ? [l.lat, l.lng] : [cc.lat, cc.lng];
-    const mini = UI.makeMap($("#mini"), { center: pos, zoom: l.latlng_exact ? 14 : 12, wheel: false });
-    if (mini) L.circle(pos, { radius: l.latlng_exact ? 150 : 2200, color: "#e0531f", weight: 2, fillOpacity: 0.1, dashArray: l.latlng_exact ? null : "6 6" }).addTo(mini);
+    if ($("#mini")) UI.whenMap($("#mini"), { center: pos, zoom: l.latlng_exact ? 14 : 12, wheel: false }, (mini) => L.circle(pos, { radius: l.latlng_exact ? 150 : 2200, color: "#e0531f", weight: 2, fillOpacity: 0.1, dashArray: l.latlng_exact ? null : "6 6" }).addTo(mini));
     $("#gal").addEventListener("click", (e) => { const b = e.target.closest("[data-img]"); if (b) lightbox(l, imgs.length ? Math.min(+b.dataset.img, imgs.length - 1) : +b.dataset.img); });
     $("#openMapBtn")?.addEventListener("click", () => openMapModal(l, pos, cc));
     $("#mini")?.addEventListener("dblclick", () => openMapModal(l, pos, cc));
@@ -2328,11 +2329,11 @@ const App = (() => {
     document.body.appendChild(el);
 
     const mapEl = el.querySelector("#fullMapModal");
-    map = UI.makeMap(mapEl, { center: pos, zoom: l.latlng_exact ? 15 : 13, scrollWheelZoom: true, dragging: true });
-    if (map) {
+    UI.whenMap(mapEl, { center: pos, zoom: l.latlng_exact ? 15 : 13, scrollWheelZoom: true, dragging: true }, (m) => {
+      map = m;
       L.circle(pos, { radius: l.latlng_exact ? 150 : 2200, color: "#e0531f", weight: 2.5, fillOpacity: 0.15, dashArray: l.latlng_exact ? null : "6 6" }).addTo(map);
       L.marker(pos).addTo(map).bindPopup(`<b>${esc(l.title)}</b><br>${money(l.price || l.deposit)} تومان`).openPopup();
-    }
+    });
 
     el.querySelector("#hudZoomIn")?.addEventListener("click", () => map?.zoomIn());
     el.querySelector("#hudZoomOut")?.addEventListener("click", () => map?.zoomOut());

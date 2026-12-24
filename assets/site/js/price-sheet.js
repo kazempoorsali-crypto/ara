@@ -229,7 +229,7 @@
     info = Object.assign({}, info, { agentOk: vip });
     var note = load(noteKey(info), "") || "";
     var d = document.createElement("div");
-    d.className = "psheet psheet--studio"; d.setAttribute("data-lenis-prevent", "");
+    d.className = "psheet psheet--studio";
     var inp = function (k, label, ph, ltr) { return '<label class="pst__f"><span>' + label + '</span><input data-k="' + k + '"' + (ltr ? ' dir="ltr"' : "") + ' maxlength="80" placeholder="' + ph + '" value="' + esc(opt[k] || "") + '"' + (vip ? "" : " disabled") + "></label>"; };
     var tg = function (k, label) { return '<label class="pst__t"><input type="checkbox" data-t="' + k + '"' + (opt[k] ? " checked" : "") + "><span>" + label + "</span></label>"; };
     d.innerHTML = '<div class="psheet__box pst" role="dialog" aria-modal="true" aria-label="استودیوی گزارش کارشناسی">' +
@@ -303,7 +303,7 @@
   /* بدون اشتراک: همان پیش‌نمایش گرافیکی، تار، با دعوت به اشتراک (هیچ عددی کشیده نمی‌شود) */
   function teaser(info, onSub) {
     var d = document.createElement("div");
-    d.className = "psheet"; d.setAttribute("data-lenis-prevent", "");
+    d.className = "psheet";
     d.innerHTML = '<div class="psheet__box" role="dialog" aria-modal="true"><b class="psheet__t">📄 استودیوی گزارش تحلیل قیمت</b>' +
       '<div class="pst__blur"><canvas aria-hidden="true"></canvas></div>' +
       '<p style="margin:.4rem 0;line-height:1.9">گزارش گرافیکی این تحلیل (گیج ارزیابی، نمودار مقایسه با همسایه‌ها، شناسنامهٔ قیمت) با خروجی تصویر، ارسال در پیام‌رسان و چاپ A4 ' + (FMFree() ? "برای اعضا باز است و عضویت فعلاً رایگان است؛ نام و کارت ویزیت خودتان را هم می‌توانید پای آن بگذارید." : "ویژهٔ مشترکان است؛ مشاوران VIP نام و کارت ویزیت خود را هم پای آن می‌گذارند.") + "</p>" +

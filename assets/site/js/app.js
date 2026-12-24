@@ -1,14 +1,11 @@
 /* ═══════════════════════════════════════════════════════════
    فرصت ملک — هستهٔ تجربهٔ سینمایی v2
-   Intro ساختمان/طلوع · Lenis · منوی پلکانی · Hero لایه‌ای
+   بدون هیچ کتابخانهٔ انیمیشن (Web Animations خود مرورگر) · منوی پلکانی · Hero لایه‌ای
    قفل/رهاسازی اسکرول · بازگشت‌به‌بالا · اشتراک‌گذاری · تم
    ═══════════════════════════════════════════════════════════ */
 (function () {
   "use strict";
 
-  if (typeof gsap === "undefined") return;
-  gsap.registerPlugin(ScrollTrigger);
-  ScrollTrigger.config({ ignoreMobileResize: true });
   window.FM = window.FM || {};
 
   var forceLite = false;
@@ -20,7 +17,6 @@
     (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
   document.documentElement.classList.toggle("lite", LITE);
   FM.lite = LITE;
-  FM.lenis = null;
   FM.isHome = document.body.dataset.page === "home";
 
   /* ---------- تم ---------- */
@@ -51,68 +47,38 @@
     }
   })();
 
-  /* ---------- Lenis ---------- */
-  /* اسکرول نرم فقط روی دسکتاپ قوی با ماوس؛ موبایل و سیستم ضعیف اسکرول بومی و روانِ خود مرورگر را دارند */
-  var STRONG = matchMedia("(hover: hover) and (pointer: fine)").matches && innerWidth >= 1100 &&
-    (navigator.hardwareConcurrency || 8) >= 4 && (navigator.deviceMemory || 8) >= 4;
-  FM.strong = STRONG;
-  function initLenis() {
-    if (LITE || !STRONG || typeof Lenis === "undefined") return;
-    var lenis = new Lenis({ duration: 1.2, easing: function (t) { return Math.min(1, 1.001 - Math.pow(2, -10 * t)); } });
-    FM.lenis = lenis;
-    lenis.on("scroll", ScrollTrigger.update);
-    gsap.ticker.add(function (time) { lenis.raf(time * 1000); });
-    gsap.ticker.lagSmoothing(120, 16);   // پس از یک مکث کوتاه، حرکت از همان‌جا ادامه می‌یابد و جلو نمی‌پرد
-  }
-  FM.stopScroll = function () { FM.lenis && FM.lenis.stop(); document.documentElement.classList.add("is-locked"); };
-  FM.startScroll = function () { FM.lenis && FM.lenis.start(); document.documentElement.classList.remove("is-locked"); };
-  FM.scrollToEl = function (target, opts) {
-    if (FM.lenis) FM.lenis.scrollTo(target, Object.assign({ duration: 1.5, offset: -10 }, opts || {}));
-    else if (typeof target === "number") window.scrollTo({ top: target, behavior: "smooth" });
-    else target.scrollIntoView({ behavior: "smooth" });
-  };
-
-  /* ---------- Intro صفحهٔ ورود ---------- */
-  function runIntro(done) {
-    var intro = document.getElementById("intro");
-    if (!intro) return done();
-    var seen = false;
-    try { seen = sessionStorage.getItem("fmIntro2") === "1" || localStorage.getItem("fmIntroSeen") === "1"; } catch (e) {}
-    if (document.documentElement.classList.contains("intro-fast")) seen = true;
-
-    function finish() {
-      if (finish._d) return; finish._d = true;
-      try { sessionStorage.setItem("fmIntro2", "1"); localStorage.setItem("fmIntroSeen", "1"); } catch (e) {}
-      intro.classList.add("is-done");
-      setTimeout(function () { intro.style.display = "none"; }, 1000);
-      FM.startScroll();
-      done();
-    }
-    var skip = document.getElementById("introSkip");
-    skip && skip.addEventListener("click", finish);
-    document.addEventListener("keydown", function esc(e) {
-      if (e.key === "Escape") { document.removeEventListener("keydown", esc); finish(); }
+  /* ---------- حرکت‌ها: Web Animations خود مرورگر ---------- */
+  var OUT = "cubic-bezier(.22,.8,.3,1)";
+  /* ورود نرم: از حالت from به حالت طبیعی خود عنصر؛ اگر مرورگر پشتیبانی نکند، عنصر همان‌طور پیداست */
+  FM.enter = function (els, from, o) {
+    o = o || {};
+    Array.prototype.forEach.call(els.length === undefined ? [els] : els, function (el, i) {
+      el.style.opacity = "";
+      if (LITE || !el.animate) return;
+      try { el.animate([from, {}], { duration: o.ms || 700, delay: (o.delay || 0) + i * (o.stagger || 0), easing: o.ease || OUT, fill: "backwards" }); } catch (e) {}
     });
-
-    /* انیمیشن خود صفحهٔ بارگذاری با CSS است و از همان لحظهٔ رسیدن صفحه اجرا می‌شود؛ اینجا فقط صبر می‌کنیم
-       تا صفحه واقعاً بار شود (و انیمیشن یک بار کامل دیده شود)، و هرگز بیش از ۸ ثانیه معطل نمی‌مانیم */
-    /* بار دوم به بعد (یا برگشت به صفحه): بدون انتظار. بار اول: کوتاه، فقط تا قلم و خود صفحه آماده شود؛
-       منتظر بار شدن همهٔ عکس‌ها نمی‌مانیم (روی اینترنت کند همین چند ثانیه معطلی می‌ساخت) */
-    if (seen) return finish();
-    FM.stopScroll();
-    var minMs = LITE ? 400 : 900, done2 = false;
-    function go() {
-      if (done2) return; done2 = true;
-      setTimeout(function () {
-        intro.classList.add("is-loaded");   // نوار پیشرفت تا آخر پر می‌شود
-        setTimeout(finish, 250);
-      }, Math.max(0, minMs - performance.now()));
-    }
-    var fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
-    fonts.then(go, go);
-    setTimeout(go, 2600);   // هرگز بیش از حدود سه ثانیه
-  }
-
+  };
+  FM.leave = function (el, to, ms, done) {
+    if (LITE || !el.animate) return done();
+    try { el.animate([{}, to], { duration: ms, easing: "ease-in" }).onfinish = done; } catch (e) { done(); }
+  };
+  /* یک بار، وقتی عنصر به دید می‌رسد. آنچه از همان اول در دید است بی‌درنگ و بدون پنهان شدن نمایش داده می‌شود */
+  FM.reveal = function (el, targets, from, o) {
+    if (LITE || !("IntersectionObserver" in window) || el.getBoundingClientRect().top < innerHeight) return;
+    var list = targets.length === undefined ? [targets] : targets;
+    Array.prototype.forEach.call(list, function (x) { x.style.opacity = "0"; });
+    var io = new IntersectionObserver(function (es) {
+      if (!es.some(function (e) { return e.isIntersecting || e.boundingClientRect.top < 0; })) return;
+      io.disconnect(); FM.enter(list, from, o);
+    }, { rootMargin: "0px 0px -10% 0px" });
+    io.observe(el);
+  };
+  FM.stopScroll = function () { document.documentElement.classList.add("is-locked"); };
+  FM.startScroll = function () { document.documentElement.classList.remove("is-locked"); };
+  FM.scrollToEl = function (target, opts) {
+    var y = typeof target === "number" ? target : Math.max(0, target.getBoundingClientRect().top + window.scrollY - 10);
+    window.scrollTo({ top: y, behavior: LITE || (opts && opts.immediate) ? "auto" : "smooth" });
+  };
 
   /* ---------- ناوبری ---------- */
   function initNav() {
@@ -230,34 +196,24 @@
       var saved = parseInt(sessionStorage.getItem("fmScroll:" + location.pathname) || "0", 10);
       navLock = true;
       setTimeout(function () { navLock = false; }, 2200);
-      if (FM.lenis) FM.lenis.scrollTo(saved, { immediate: true });
-      else window.scrollTo(0, saved);
+      window.scrollTo(0, saved);
     });
   }
 
   /* ---------- منوی تمام‌صفحه ---------- */
-  var menuTl = null, menuOpen = false;
-  function buildMenuTl() {
-    var menu = document.getElementById("menu");
+  var menuOpen = false, menuAnim = null;
+  var MENU_CLIP = ["circle(0% at calc(100% - 60px) 40px)", "circle(160% at calc(100% - 60px) 40px)"];
+  function menuMotion(menu, open, done) {
     var bg = menu.querySelector(".menu__bg");
-    var links = menu.querySelectorAll(".menu__link");
-    var imgs = menu.querySelectorAll(".menu__img");
-    var foot = menu.querySelector(".menu__foot");
-    var tl = gsap.timeline({ paused: true });
-    tl.set(menu, { visibility: "visible" });
-    tl.fromTo(bg, { clipPath: "circle(0% at calc(100% - 60px) 40px)" },
-      { clipPath: "circle(160% at calc(100% - 60px) 40px)", duration: 0.8, ease: "power3.inOut" });
-    tl.fromTo(links, { autoAlpha: 0, x: 70, rotation: 2 },
-      { autoAlpha: 1, x: 0, rotation: 0, duration: 0.65, stagger: 0.07, ease: "power3.out" }, "-=0.3");
-    tl.fromTo(imgs, { autoAlpha: 0, y: 90, scale: 1.12 },
-      { autoAlpha: 1, y: 0, scale: 1, duration: 0.85, stagger: 0.1, ease: "power3.out" }, "-=0.5");
-    tl.fromTo(foot, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.4 }, "-=0.4");
-    tl.eventCallback("onReverseComplete", function () {
-      menu.classList.remove("is-open");
-      menu.setAttribute("aria-hidden", "true");
-      gsap.set(menu, { visibility: "hidden" });
-    });
-    return tl;
+    if (menuAnim) { menuAnim.onfinish = null; menuAnim.cancel(); menuAnim = null; }
+    bg.style.clipPath = open ? MENU_CLIP[1] : "";
+    if (LITE || !bg.animate) return done && done();
+    menuAnim = bg.animate({ clipPath: open ? MENU_CLIP : [MENU_CLIP[1], MENU_CLIP[0]] }, { duration: open ? 600 : 420, easing: "cubic-bezier(.65,0,.35,1)" });
+    menuAnim.onfinish = function () { menuAnim = null; done && done(); };
+    if (!open) return;
+    FM.enter(menu.querySelectorAll(".menu__link"), { opacity: 0, transform: "translateX(70px) rotate(2deg)" }, { ms: 550, delay: 260, stagger: 50 });
+    FM.enter(menu.querySelectorAll(".menu__img"), { opacity: 0 }, { ms: 700, delay: 320, stagger: 80 });
+    FM.enter(menu.querySelector(".menu__foot"), { opacity: 0 }, { ms: 400, delay: 600 });
   }
   var menuPushed = false;
   function openMenu() {
@@ -272,9 +228,8 @@
     menuBtn.setAttribute("aria-expanded", "true");
     menu.classList.add("is-open");
     menu.setAttribute("aria-hidden", "false");
-    if (!menuTl) menuTl = buildMenuTl();
-    if (LITE) { menuTl.progress(1); }
-    else { FM.stopScroll(); menuTl.timeScale(1).play(); }
+    FM.stopScroll();
+    menuMotion(menu, true);
   }
   function closeMenu() {
     if (!menuOpen) return;
@@ -287,14 +242,7 @@
     btn && btn.setAttribute("aria-expanded", "false");
     menu.setAttribute("aria-hidden", "true");
     FM.startScroll();
-    if (menuTl && !LITE) menuTl.timeScale(1.5).reverse();
-    else {
-      menuTl && menuTl.pause(0);
-      menu.classList.remove("is-open");
-      /* مهم: visibility اینلاینِ حاصل از progress(1) پاک شود تا منو واقعاً بسته شود */
-      gsap.set(menu, { visibility: "hidden" });
-    }
-    setTimeout(function () { if (!menuOpen) menu.classList.remove("is-open"); }, 900);
+    menuMotion(menu, false, function () { if (!menuOpen) menu.classList.remove("is-open"); });
   }
   function initMenu() {
     var menuBtn = document.getElementById("menuBtn");
@@ -322,16 +270,20 @@
     document.querySelectorAll("[data-count]").forEach(function (el) {
       var target = +el.dataset.count, suffix = el.dataset.suffix || "";
       if (el.dataset.stat && !target) { var box = el.closest(".hero__stat"); if (box) box.hidden = true; return; }
-      var o = { v: 0 };
-      ScrollTrigger.create({
-        trigger: el, start: "top 92%", once: true,
-        onEnter: function () {
-          gsap.to(o, {
-            v: target, duration: LITE ? 0.01 : 2, ease: "power2.out",
-            onUpdate: function () { el.textContent = FM.fa(Math.round(o.v)) + suffix; },
-          });
-        },
+      var put = function (v) { el.textContent = FM.fa(Math.round(v).toLocaleString("en-US").replace(/,/g, "٬")) + suffix; };
+      if (LITE || !("IntersectionObserver" in window)) { put(target); return; }
+      var io = new IntersectionObserver(function (es) {
+        if (!es[0].isIntersecting) return;
+        io.disconnect();
+        var t0 = 0;
+        requestAnimationFrame(function step(now) {
+          t0 = t0 || now;
+          var k = Math.min(1, (now - t0) / 1400);
+          put(target * (1 - Math.pow(1 - k, 3)));
+          if (k < 1) requestAnimationFrame(step);
+        });
       });
+      io.observe(el);
     });
 
     if (LITE) return;
@@ -425,13 +377,19 @@
       setInterval(spawn, mobile ? 1900 : 2600);
     }
     /* اسکرول: عکس کمی آهسته‌تر حرکت می‌کند و متن محو می‌شود */
-    var line = { ease: "none", immediateRender: false };
-    gsap.timeline({
-      scrollTrigger: { trigger: "[data-hero]", start: "top top", end: "bottom top", scrub: true, invalidateOnRefresh: true },
-    })
-      .fromTo(photo, { yPercent: 0 }, Object.assign({ yPercent: -6 }, line), 0)
-      .fromTo("[data-hero] .hero__content", { y: 0, autoAlpha: 1 }, Object.assign({ y: -120, autoAlpha: 0 }, line), 0)
-      .fromTo(stats.children, { opacity: 1 }, Object.assign({ opacity: 0 }, line), 0);
+    var hero = document.querySelector("[data-hero]"), txt = hero.querySelector(".hero__content"), moving = false;
+    function parallax() {
+      moving = false;
+      var h = hero.offsetHeight || 1, k = Math.min(1, Math.max(0, window.scrollY / h));
+      photo.style.transform = k ? "translateY(" + (-6 * k).toFixed(2) + "%)" : "";
+      txt.style.opacity = k ? (1 - k).toFixed(3) : "";
+      txt.style.translate = k ? "0 " + (-120 * k).toFixed(1) + "px" : "";
+      if (stats) stats.style.opacity = k ? (1 - k).toFixed(3) : "";
+    }
+    window.addEventListener("scroll", function () {
+      if (moving || window.scrollY > innerHeight * 2) return;
+      moving = true; requestAnimationFrame(parallax);
+    }, { passive: true });
   }
 
   /* ---------- قفل/رهاسازی اسکرول ---------- */
@@ -440,16 +398,11 @@
     var btn = document.getElementById("lockToggle");
     if (!btn) return;
     var locked = false;
-    function show(v) {
-      if (v) { btn.hidden = false; gsap.to(btn, { autoAlpha: 1, y: 0, duration: 0.5 }); }
-      else gsap.to(btn, { autoAlpha: 0, y: 20, duration: 0.4, onComplete: function () { btn.hidden = true; } });
-    }
     btn.addEventListener("click", function () {
       locked = !locked;
       btn.setAttribute("aria-pressed", String(locked));
       btn.classList.toggle("is-locked", locked);
-      if (locked) { FM.stopScroll(); FM.lenis && FM.lenis.scrollTo(0, { duration: 0 }); }
-      else FM.startScroll();
+      if (locked) FM.stopScroll(); else FM.startScroll();
     });
     /* نمایش فقط وقتی ویترین در دید است — بررسی در اسکرول/لود/تغییر اندازه */
     var goldenEl = document.getElementById("golden");
@@ -458,10 +411,10 @@
       if (!goldenEl) return;
       var r = goldenEl.getBoundingClientRect();
       var inView = r.top < innerHeight * 0.8 && r.bottom > 0;
-      if (inView && btn.hidden) { btn.hidden = false; gsap.fromTo(btn, { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.45 }); }
+      if (inView && btn.hidden) { btn.hidden = false; FM.enter(btn, { opacity: 0 }, { ms: 450 }); }
       else if (!inView && !btn.hidden && !lockChecking) {
         lockChecking = true;
-        gsap.to(btn, { autoAlpha: 0, y: 16, duration: 0.35, onComplete: function () { btn.hidden = true; lockChecking = false; } });
+        FM.leave(btn, { opacity: 0 }, 300, function () { btn.hidden = true; lockChecking = false; });
       }
     }
     var lockTick = false;
@@ -484,8 +437,8 @@
     btn.addEventListener("click", function () { FM.scrollToEl(0); });
     window.addEventListener("scroll", function () {
       var show = window.scrollY > 700;
-      if (show && btn.hidden) { btn.hidden = false; gsap.fromTo(btn, { autoAlpha: 0, scale: 0.6 }, { autoAlpha: 1, scale: 1, duration: 0.4 }); }
-      else if (!show && !btn.hidden) { gsap.to(btn, { autoAlpha: 0, scale: 0.6, duration: 0.3, onComplete: function () { btn.hidden = true; } }); }
+      if (show && btn.hidden) { btn.hidden = false; FM.enter(btn, { opacity: 0 }, { ms: 350 }); }
+      else if (!show && !btn.hidden) btn.hidden = true;
     }, { passive: true });
   }
 
@@ -520,30 +473,11 @@
   };
   function initReveals() {
     document.querySelectorAll("[data-reveal]").forEach(function (el) {
-      gsap.fromTo(el, { autoAlpha: 0, y: 34 }, {
-        autoAlpha: 1, y: 0, duration: 0.9, ease: "power3.out",
-        scrollTrigger: { trigger: el, start: "top 88%", once: true },
-      });
+      FM.reveal(el, el, { opacity: 0, transform: "translateY(34px)" }, { ms: 800 });
     });
     document.querySelectorAll("[data-split]").forEach(function (el) {
-      var words = FM.splitWords(el);
-      gsap.set(words, { y: "115%" });
-      gsap.to(words, {
-        y: "0%", duration: 0.8, stagger: 0.05, ease: "power3.out",
-        scrollTrigger: { trigger: el, start: "top 86%", once: true },
-      });
+      FM.reveal(el, FM.splitWords(el), { opacity: 0, transform: "translateY(60%)" }, { ms: 700, stagger: 45 });
     });
-    if (!LITE) {
-      var track = document.querySelector("[data-marquee-track]");
-      if (track) {
-        var tl = gsap.to(track, { xPercent: 50, ease: "none", duration: 26, repeat: -1 });
-        ScrollTrigger.create({
-          onUpdate: function (s) {
-            tl.timeScale(1 + Math.min(Math.abs(s.getVelocity() / 900), 3));
-          },
-        });
-      }
-    }
   }
 
   /* ---------- دکمه‌ها ---------- */
@@ -565,9 +499,7 @@
     ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (ev) { window.addEventListener(ev, stop, { once: true, passive: true }); });
     var go = function () {
       if (touched || Math.abs(window.scrollY - y) < 4) return;
-      ScrollTrigger.refresh();
-      if (FM.lenis) FM.lenis.scrollTo(y, { immediate: true, force: true });
-      else window.scrollTo(0, y);
+      window.scrollTo(0, y);
     };
     go();
     /* محتوای دیررس (نتیجهٔ فیلترِ برگشته، تصاویر) ارتفاع صفحه را عوض می‌کند؛ چند بار دیگر هم تنظیم شود */
@@ -581,7 +513,6 @@
   function boot() {
     var backY = 0;
     try { backY = parseInt(sessionStorage.getItem("fmScroll:" + location.pathname) || "0", 10) || 0; } catch (e) {}
-    initLenis();
     initNav();
     initMenu();
     initHero();
@@ -589,21 +520,11 @@
     initToTop();
     initReveals();
     initButtons();
-    FM.stopScroll();
-    runIntro(function () {
-      FM.startScroll();
-      FM.playHero && FM.playHero();
-      ScrollTrigger.refresh();
-      if (FM.backNav && backY >= 40) restoreBackY(backY);
-      else if (location.hash && location.hash.length > 1) {
-        var t = document.querySelector(location.hash);
-        if (t) {
-          ScrollTrigger.refresh();
-          setTimeout(function () { FM.scrollToEl(t, { immediate: true }); }, 80);
-        }
-      }
-    });
-    window.addEventListener("load", function () { ScrollTrigger.refresh(); });
+    if (FM.backNav && backY >= 40) restoreBackY(backY);
+    else if (location.hash.length > 1) {
+      var t = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (t) setTimeout(function () { FM.scrollToEl(t, { immediate: true }); }, 80);
+    }
   }
 
   boot();
@@ -675,7 +596,7 @@
       var l = document.createElement("link"); l.rel = "prefetch"; l.href = url; if (as) l.as = as; document.head.appendChild(l);
     }
     var SKY = ["/sky.html", "/assets/site/js/sky.js" + v, "/assets/site/css/pages.css" + v,
-      "/assets/vendor/globe/three.module.min.js", "/assets/vendor/globe/earth-" + tone + "-2048.webp", "/assets/vendor/globe/earth-" + tone + "-1024.webp",
+      "/assets/vendor/globe/earth-" + tone + ".webp", "/assets/vendor/globe/iran-" + tone + ".webp",
       "/assets/vendor/leaflet/leaflet.js" + v, "/assets/vendor/leaflet/leaflet.css" + v];
     function warm() { SKY.forEach(function (u) { pf(u); }); }
     // پیش‌واکشی خودکار حذف شد (بار اضافه روی سرور با هر بازدید)؛ فقط با نیت کاربر

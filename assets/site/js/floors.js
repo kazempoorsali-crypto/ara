@@ -12,7 +12,9 @@
   var cursor = document.querySelector("[data-floors-cursor]");
   var cursorLabel = document.querySelector("[data-cursor-label]");
   var bar = document.querySelector("[data-floors-bar]");
-  if (!section || !panelsBox || !cursor) return;
+  if (!section || !panelsBox || !cursor || !window.gsap) return;
+  gsap.registerPlugin(ScrollTrigger);
+  ScrollTrigger.config({ ignoreMobileResize: true });
 
   var floors = FM.data.floors || [];
   /* جایگاه نشانگر روی تصویر برج (درصد از پایین) برای هر وضعیت */

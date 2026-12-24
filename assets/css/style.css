@@ -1537,6 +1537,7 @@ html[dir="rtl"] .board { transform-origin: 30% 50%; }
 .sky__stage.is-globe { cursor: grab; height: 360px; margin: 6px -22px 0; }
 .sky__stage.is-globe:active { cursor: grabbing; }
 .sky__globe { position: absolute; inset: 0; }
+.sky__globe .globe__over { position: absolute; inset: 0; touch-action: pan-y; }
 .sky__globe canvas { width: 100% !important; height: 100% !important; display: block; animation: globeIn 1.6s var(--ease) both; }
 @keyframes globeIn { from { opacity: 0; transform: scale(.86); filter: blur(6px); } }
 .sky__map { position: absolute; inset: 8px 14px; border-radius: 22px; overflow: hidden; opacity: 0; transform: scale(1.08); pointer-events: none;
@@ -2018,13 +2019,10 @@ html.sky-fs, html.sky-fs body { overflow: hidden; }
 :root:not([data-theme="dark"]) .lightbox--photo .lbz__img img { box-shadow: 0 30px 70px -30px rgba(40,30,20,.45); }
 
 /* تصویر آنی کره تا آماده شدن کرهٔ سه‌بعدی: کره‌ای سبک با بافت ۱۰۲۴ پیکسلی و چرخش آرام */
-.globe-poster { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; pointer-events: none; transition: opacity .6s ease; }
+.globe-poster { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; pointer-events: none; transition: opacity .6s ease; container-type: size; }
 .globe-poster.is-out { opacity: 0; }
-.globe-poster i { height: 72%; aspect-ratio: 1; border-radius: 50%; background-size: 200% 100%; background-repeat: repeat-x; background-position: 0 50%;
-  box-shadow: inset -22px -16px 46px rgba(0,0,0,.55), inset 10px 8px 26px rgba(255,255,255,.12), 0 0 40px rgba(110,210,170,.25);
-  animation: posterSpin 60s linear infinite; }
-@keyframes posterSpin { to { background-position: -200% 50%; } }
-:root.lite .globe-poster i { animation: none; }
+.globe-poster i { width: min(87cqw, 87cqh); aspect-ratio: 1; border-radius: 50%; background-size: 200% 100%; background-repeat: repeat-x; background-position: 79% 50%;   /* ایران روبه‌روی بیننده */
+  box-shadow: inset -22px -16px 46px rgba(0,0,0,.55), inset 10px 8px 26px rgba(255,255,255,.12), 0 0 40px rgba(110,210,170,.25); }
 
 /* ---------- منوی حساب من و پنجرهٔ فعال‌سازی اشتراک ---------- */
 .amenu { position: fixed; z-index: 120; width: 270px; padding: 8px; border-radius: 18px; background: var(--surface, #fff); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 24px 60px -24px rgba(0,0,0,.35); display: grid; gap: 2px; animation: amenuIn .18s ease-out; }

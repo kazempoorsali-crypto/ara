@@ -83,4 +83,12 @@ check(f"هیچ طراحی دوم یا دادهٔ نمونه‌ای در کد ن�
 miss = [f"{p.name}→{u}" for p, t in front.items() if p.suffix == ".html" for u in re.findall(r'(?:src|href)="/?(assets/[^"?]+\.(?:js|css))', t) if not (ROOT / u).exists()]
 check(f"همهٔ فایل‌های صفحه‌ها وجود دارند {miss}", not miss)
 check("تنظیمات سایت داخل خود صفحه می‌آید", "<!--APP_BOOT-->" in front[ROOT / "app.html"])
+import gzip  # noqa: E402
+gz = lambda f: len(gzip.compress((ROOT / f).read_bytes()))  # noqa: E731
+check("کره بدون کتابخانهٔ سه‌بعدی و سبک است", gz("assets/js/globe.js") < 9000 and not (ROOT / "assets/vendor/globe/three.module.min.js").exists())
+for n in ("earth-day", "earth-night", "iran-day", "iran-night"):
+    check(f"بافت {n} سبک است", (ROOT / f"assets/vendor/globe/{n}.webp").stat().st_size < 60 * 1024)
+libs = [f for f in ("index.html", "sky.html", "account.html", "app.html") if re.search(r"gsap|lenis|ScrollTrigger|three\.module", front[ROOT / f])]
+check(f"صفحه‌ها به کتابخانهٔ انیمیشن وابسته نیستند {libs}", not libs)
+check("کتابخانهٔ نقشه فقط هنگام نیاز بار می‌شود", 'type="text/lazy-map"' in front[ROOT / "app.html"] and 'rel="lazy-map"' in front[ROOT / "app.html"])
 print(f"\nهمهٔ {ok} بررسی سرعت گذشت")

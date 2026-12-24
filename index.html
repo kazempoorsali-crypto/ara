@@ -43,7 +43,7 @@
       document.head.appendChild(l);
     })();
   </script>
-  <link rel="preload" href="/assets/fonts/Vazirmatn-fa.woff2" as="font" type="font/woff2" crossorigin />
+
   <!-- پیش‌واکشی هوشمند (Speculation Rules): فقط prefetch و فقط با قصد قطعی کاربر (فشردن پیوند)؛ بدون prerender
        تا هر بازدید صفحه بار اضافه روی سرور نسازد -->
   <script type="speculationrules">
@@ -97,7 +97,7 @@
   <!-- ══════════ منوی تمام‌صفحه ══════════ -->
   <div class="menu" id="menu" aria-hidden="true" role="dialog" aria-label="منوی اصلی">
     <div class="menu__bg"></div>
-    <div class="menu__grid" data-lenis-prevent>
+    <div class="menu__grid">
       <div class="menu__visual" aria-hidden="true">
         <div class="menu__imgs-track" data-menu-track>
           <figure class="menu__img is-1"><img data-src="/assets/img/cards/idea-1.webp" alt="" decoding="async"></figure>
@@ -337,7 +337,6 @@
     <script type="text/lazy" src="/assets/site/js/price-sheet.js"></script>
     <script type="text/lazy" src="/assets/site/js/estimator.js"></script>
 
-
     <!-- ══════════ ۳) ویدیوی معرفی (پیوند از پنل مدیریت) ══════════ -->
     <!-- ابزار حرفه‌ای‌ها: مشاوران املاک و سرمایه‌گذاران -->
     <section class="pros" id="pros" aria-labelledby="prosT">
@@ -476,9 +475,6 @@
     <i class="chat-fab__ping" aria-hidden="true"></i>
   </button>
 
-  <script src="/assets/vendor/fx/gsap.min.js" defer></script>
-  <script src="/assets/vendor/fx/ScrollTrigger.min.js" defer></script>
-  <script src="/assets/vendor/fx/lenis.min.js" defer></script>
   <script src="/assets/site/js/free-mode.js?v=1" defer></script>
   <script src="/assets/site/js/api.js?v=1792938785" defer></script>
   <script src="/assets/site/js/data.js?v=1792938785" defer></script>
@@ -516,5 +512,4 @@
   </script>
 </body>
 </html>
-
 

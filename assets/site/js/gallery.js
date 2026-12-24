@@ -92,7 +92,7 @@
   }
   if (advPanel && advToggle) {
     /* فیلتر پیشرفته پنجرهٔ جداگانه است: اسکرول فقط داخل خودش (صفحهٔ زیر تکان نمی‌خورد) و «برگشت» آن را می‌بندد */
-    advPanel.setAttribute("data-lenis-prevent", "");
+
     var advBd = document.createElement("div"); advBd.className = "advf__bd"; advBd.hidden = true; document.body.appendChild(advBd);
     if (!advPanel.querySelector(".advf__top")) {
       advPanel.insertAdjacentHTML("afterbegin", '<div class="advf__top"><b>فیلتر پیشرفته</b><button type="button" class="advf__x" aria-label="بستن">✕</button></div>');
@@ -358,7 +358,6 @@
   /* ---------- گالری ستونی ---------- */
   var wrap = document.querySelector("[data-masonry-wrap]");
   var cols = document.querySelectorAll("[data-col-speed]");
-  var colTweens = [];
 
   function ncardEl(p, cardIdx) {
     var a = document.createElement("a");
@@ -421,11 +420,6 @@
     });
   }
 
-  function clearColTweens() {
-    colTweens.forEach(function (t) { t.scrollTrigger && t.scrollTrigger.kill(); t.kill(); });
-    colTweens = [];
-  }
-
   /* بقیهٔ نتیجه‌ها برای غیرمشترک: کارت‌های مات با قفل و شمار واقعی همان جست‌وجو؛ دکمه، پنجرهٔ اشتراک را باز می‌کند */
   function lockTeaser(n, where) {
     var box = document.createElement("div");
@@ -454,7 +448,6 @@
     var gal = document.querySelector("[data-gallery]");
     if (gal) gal.classList.toggle("is-empty", !items.length);
 
-    clearColTweens();
     /* چند شهر: هر شهر یک بخش جدا، به ترتیب انتخاب */
     var groupsBox = document.querySelector("[data-cgroups]");
     var grouped = !!(limited && current.groups && current.groups.filter(function (g) { return g.name; }).length > 1);
@@ -475,7 +468,6 @@
         if (g.locked) sec.appendChild(lockTeaser(g.locked, g.name));
         groupsBox.appendChild(sec);
       });
-      if (window.ScrollTrigger) ScrollTrigger.refresh();
       return;
     }
     /* فقط ستون‌های دیده‌شده (در صفحهٔ باریک ستون‌های کمتری نمایش داده می‌شود) */
@@ -490,13 +482,10 @@
         var el = ncardEl(p, p._gIdx);
         col.appendChild(el);
       });
-      gsap.fromTo(col.children, { autoAlpha: 0, y: 30 }, {
-        autoAlpha: 1, y: 0, duration: animate ? .55 : 0, stagger: .07, ease: "power3.out", overwrite: true,
-      });
+      if (animate) FM.enter(col.children, { opacity: 0, transform: "translateY(30px)" }, { ms: 500, stagger: 60 });
     });
 
     /* ستون‌ها ثابت و هم‌تراز (حرکت خلاف‌جهت ستون‌ها حذف شد تا کارت‌ها راحت مقایسه شوند) */
-    if (window.ScrollTrigger) ScrollTrigger.refresh();
   }
 
   renderMasonry(false);
@@ -545,14 +534,12 @@
         (p.area ? FM.fa(p.area) + " متر  |  " : "") + E(p.loc || p.tag) + "</small>" + d.prices + d.when + "</figcaption></a>";
     }).join("") : '<p class="hscroll__empty">با این فیلترها فعلاً کاهش قیمتی ثبت نشده است.</p>';
     var hs = document.querySelector("[data-hscroll]"); if (hs && hunts.length) hs.hidden = false;
-    if (window.ScrollTrigger) ScrollTrigger.refresh();
   }
 
   var hunts = bootHunts();
   renderHunts(hunts);
   if (htrack && hunts.length < 3) { var hs = document.querySelector("[data-hscroll]"); if (hs) { hs.hidden = false; hs.classList.add("is-static"); } hpin = null; }
   /* رادار کاهش قیمت: همیشه نوار افقی آزاد (کشیدن، چرخ موس افقی، دکمه‌های قبلی/بعدی)؛ اسکرول عمودی صفحه هرگز قفل نمی‌شود */
-  var hfree = true;
   (function hNav() {
     var box = document.querySelector("[data-hscroll]"); if (!box || !htrack) return;
     var head = box.querySelector(".hscroll__head");
@@ -571,26 +558,7 @@
     htrack.addEventListener("click", function (e) { if (moved) { e.preventDefault(); moved = false; } }, true);
   })();
   /* بدون پین (گوشی، دستگاه ضعیف): نوار با انگشت یا اسکرول افقی خودش جابه‌جا می‌شود */
-  if (hfree) { var hsx = document.querySelector("[data-hscroll]"); if (hsx) hsx.classList.add("is-free"); }
-  if (!hfree) {
-    /* ورود از راست: کل تراک ابتدا بیرونِ لبهٔ راست است و با اسکرول تا fit کامل در صفحه می‌آید */
-    gsap.fromTo(htrack,
-      { x: function () { return innerWidth + 160; } },
-      {
-        x: 0,
-        ease: "none",
-        scrollTrigger: {
-          trigger: hpin,
-          start: "top top",
-          end: "+=" + innerHeight * 1.4,
-          pin: true,
-          scrub: 0.8,
-          anticipatePin: 1,
-          invalidateOnRefresh: true,
-        },
-      }
-    );
-  }
+  { var hsx = document.querySelector("[data-hscroll]"); if (hsx) hsx.classList.add("is-free"); }
   /* برگشت از صفحهٔ ملک: همان فیلترها و نتیجه‌ها دوباره ساخته می‌شوند */
   if (loadFilters()) { FM.filterRestoring = true; refresh(); }
   else loadDrops(seq, null);

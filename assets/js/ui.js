@@ -304,8 +304,29 @@ const UI = (() => {
   // کاشی نیامده یک بار دیگر (با کمی تأخیر) خواسته می‌شود؛ سرور منبع بعدی را امتحان می‌کند
   const tileRetry = (layer) => layer.on("tileerror", (e) => { const t = e.tile; if (t.dataset.r) return; t.dataset.r = "1"; setTimeout(() => { t.src = t.src.split("?")[0] + "?r=" + Date.now(); }, 1500); });
   const tileUrl = (style) => `/tiles/${style}/{z}/{x}/{y}.png`;
+  // کتابخانهٔ نقشه با نخستین نیاز بار می‌شود (یک بار؛ اگر نرسید، نوبت بعد دوباره تلاش می‌شود)
+  let leafletJob = null;
+  function leaflet() {
+    if (window.L) return Promise.resolve();
+    return leafletJob = leafletJob || new Promise((ok, no) => {
+      const css = document.querySelector('link[rel="lazy-map"]'); if (css) css.rel = "stylesheet";
+      const s = document.createElement("script"); s.src = document.querySelector('script[type="text/lazy-map"]').src;
+      s.onload = ok; s.onerror = () => { s.remove(); leafletJob = null; no(new Error("نقشه بار نشد")); };
+      document.head.appendChild(s);
+    });
+  }
+  // وقتی el نزدیک دید کاربر رسید: کتابخانه بار و نقشه ساخته می‌شود
+  function whenMap(el, opts, cb) {
+    const start = () => leaflet().then(() => { if (el.isConnected) cb(makeMap(el, opts)); }, () => {
+      if (!el.isConnected) return;
+      el.innerHTML = '<p class="muted" style="padding:40px;text-align:center">نقشه بار نشد.<br><button type="button" class="btn btn--line btn--sm" style="margin-top:12px">دوباره</button></p>';
+      el.querySelector("button").addEventListener("click", () => { el.innerHTML = ""; start(); });
+    });
+    if (!("IntersectionObserver" in window)) return start();
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); start(); } }, { rootMargin: "300px" });
+    io.observe(el);
+  }
   function makeMap(el, opts = {}) {
-    if (!window.L) { el.innerHTML = '<p class="muted" style="padding:40px;text-align:center">نقشه در دسترس نیست.</p>'; return null; }
     // چرخ موس و کشیدن تک‌انگشتی صفحه را پیمایش می‌کنند، نه نقشه را؛ بزرگ‌نمایی با Ctrl + چرخ، دکمه‌های + و − یا دو انگشت
     const touch = window.matchMedia && matchMedia("(pointer: coarse)").matches;
     const isDragging = opts.dragging !== undefined ? opts.dragging : !touch;
@@ -484,5 +505,5 @@ const UI = (() => {
     update();
   }
 
-  return { cards, hscroll, combo, cityPicker, fold, LABELS, CONF, labelPill, gapText, gapPct, confLine, priceBar, seen, lockCard, pct, scoreBadge, $, $$, esc, tt, fa, faY, num, store, money, ago, cityOf, provOf, kindName, dealName, toast, icon, scene, media, priceHTML, pinLabel, dealPill, dealBadge, profitEstimate, typePill, specs, card, spark, makeMap, imgUrl: imgSrc, tileUrl, tileRetry };
+  return { cards, hscroll, combo, cityPicker, fold, LABELS, CONF, labelPill, gapText, gapPct, confLine, priceBar, seen, lockCard, pct, scoreBadge, $, $$, esc, tt, fa, faY, num, store, money, ago, cityOf, provOf, kindName, dealName, toast, icon, scene, media, priceHTML, pinLabel, dealPill, dealBadge, profitEstimate, typePill, specs, card, spark, makeMap, whenMap, leaflet, imgUrl: imgSrc, tileUrl, tileRetry };
 })();

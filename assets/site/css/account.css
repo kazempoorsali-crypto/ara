@@ -53,13 +53,13 @@ dialog.fmx.dlg[open] {animation: pop .25s var(--ease);}
 .fmx .pay-amt small, .fmx.pay-amt small {font-size: 13px; font-weight: 600;}
 .fmx .pay-card, .fmx.pay-card {display: inline-flex; gap: 8px; align-items: center; margin-top: 4px; padding: 8px 14px; border: 1.5px dashed var(--line-2); border-radius: var(--r-sm); font-size: 18px; font-weight: 800; letter-spacing: .04em;}
 .fmx .pay-holder, .fmx.pay-holder {display: block; margin-top: 6px; font-size: 14px;}
-.fmx .otpch, .fmx.otpch {display: grid; grid-template-columns: 1fr 1fr; gap: 8px;}
-.fmx .otpch__opt, .fmx.otpch__opt, .fmx .paym__opt, .fmx.paym__opt {display: flex; align-items: center; gap: 10px; text-align: start; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--surface, #fff); color: var(--ink); cursor: pointer; font: inherit; transition: border-color .2s, background .2s;}
-.fmx .otpch__opt svg, .fmx.otpch__opt svg, .fmx .paym__opt > i svg, .fmx.paym__opt > i svg {width: 22px; height: 22px; flex: none;}
-.fmx .otpch__opt span, .fmx.otpch__opt span, .fmx .paym__opt span, .fmx.paym__opt span {display: grid; gap: 2px; flex: 1; font-weight: 800; font-size: 13.5px;}
-.fmx .otpch__opt small, .fmx.otpch__opt small, .fmx .paym__opt small, .fmx.paym__opt small {font-weight: 500; font-size: 11.5px; color: var(--muted);}
-.fmx .otpch__opt.is-on, .fmx.otpch__opt.is-on, .fmx .paym__opt:not(.is-off):hover, .fmx.paym__opt:not(.is-off):hover {border-color: var(--forest, #2c6a55); background: color-mix(in srgb, var(--forest, #2c6a55) 7%, var(--surface, #fff));}
-.fmx .otpch__opt.is-off, .fmx.otpch__opt.is-off, .fmx .paym__opt.is-off, .fmx.paym__opt.is-off {opacity: .55; cursor: not-allowed;}
+
+.fmx .paym__opt, .fmx.paym__opt {display: flex; align-items: center; gap: 10px; text-align: start; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--surface, #fff); color: var(--ink); cursor: pointer; font: inherit; transition: border-color .2s, background .2s;}
+.fmx .paym__opt > i svg, .fmx.paym__opt > i svg {width: 22px; height: 22px; flex: none;}
+.fmx .paym__opt span, .fmx.paym__opt span {display: grid; gap: 2px; flex: 1; font-weight: 800; font-size: 13.5px;}
+.fmx .paym__opt small, .fmx.paym__opt small {font-weight: 500; font-size: 11.5px; color: var(--muted);}
+.fmx .paym__opt:not(.is-off):hover, .fmx.paym__opt:not(.is-off):hover {border-color: var(--forest, #2c6a55); background: color-mix(in srgb, var(--forest, #2c6a55) 7%, var(--surface, #fff));}
+.fmx .paym__opt.is-off, .fmx.paym__opt.is-off {opacity: .55; cursor: not-allowed;}
 .fmx .paym, .fmx.paym {display: grid; gap: 10px;}
 .fmx .paym__opt > i, .fmx.paym__opt > i {display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--sunk);}
 .fmx .paym__opt em, .fmx.paym__opt em {font-style: normal; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--sunk); color: var(--muted);}
@@ -68,17 +68,13 @@ dialog.fmx.dlg[open] {animation: pop .25s var(--ease);}
 @keyframes spin{ to { transform: rotate(360deg); } }
 .fmx .invoice, .fmx.invoice {max-width: 620px; margin: 10px auto; padding: 30px; border-radius: 28px; background: var(--surface, #fff); border: 1px solid var(--line); box-shadow: 0 30px 60px -40px rgba(0,0,0,.35); text-align: center;}
 .fmx .invoice.is-ok, .fmx.invoice.is-ok {border-color: color-mix(in srgb, var(--forest, #2c6a55) 45%, var(--line));}
-.fmx .invoice__badge, .fmx.invoice__badge {width: 72px; height: 72px; margin: 0 auto 14px; border-radius: 50%; display: grid; place-items: center; background: var(--sunk); color: var(--muted);}
-.fmx .invoice.is-ok .invoice__badge, .fmx.invoice.is-ok .invoice__badge {background: color-mix(in srgb, #2fbf71 16%, transparent); color: #1f9d5a;}
+
 .fmx .invoice h1, .fmx.invoice h1 {font-size: clamp(20px, 2.4vw, 28px); font-weight: 900; margin-bottom: 8px;}
-.fmx .invoice__rows, .fmx.invoice__rows {margin: 22px 0; text-align: start; border-top: 1px dashed var(--line);}
-.fmx .invoice__rows div, .fmx.invoice__rows div {display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px dashed var(--line);}
-.fmx .invoice__rows dt, .fmx.invoice__rows dt {color: var(--muted);}
-.fmx .invoice__rows dd, .fmx.invoice__rows dd {margin: 0; font-weight: 700;}
+
 .fmx .invoice__act, .fmx.invoice__act {display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;}
 @media print{.fmx .top, .fmx.top, .fmx .dock, .fmx.dock, .fmx .ai-fab, .fmx.ai-fab, .fmx footer, .fmx .invoice__act, .fmx.invoice__act {display: none !important;}
 .fmx .invoice, .fmx.invoice {box-shadow: none; border: 1px solid #999;}}
-@media (max-width: 420px){.fmx .otpch, .fmx.otpch {grid-template-columns: 1fr;}
+@media (max-width: 420px){
 .fmx .invoice, .fmx.invoice {padding: 20px 16px;}}
 .fmx .paym__opt > svg, .fmx.paym__opt > svg {width: 18px; height: 18px; flex: none;}
 .fmx .dq-btn, .fmx.dq-btn {display: flex; align-items: center; gap: 8px; width: 100%; margin: 8px 0; padding: 10px 12px; border-radius: 12px; border: 1.5px dashed color-mix(in srgb, var(--forest, #2c6a55) 55%, var(--line)); background: color-mix(in srgb, var(--forest, #2c6a55) 6%, transparent); color: var(--ink); font: 700 13px Vazirmatn, Tahoma, sans-serif; cursor: pointer; text-align: start;}
@@ -133,10 +129,7 @@ dialog.fmx.dlg[open] {animation: pop .25s var(--ease);}
 .fmx .rp[data-stage="printing"] .rp__feed, .fmx.rp[data-stage="printing"] .rp__feed {animation: rpGrow 3.1s cubic-bezier(.45,.05,.3,1) forwards;}
 @keyframes rpGrow{ 0% { height: 0; } 18% { height: calc(var(--H) * .18); } 26% { height: calc(var(--H) * .18); } 46% { height: calc(var(--H) * .45); } 54% { height: calc(var(--H) * .45); }
   74% { height: calc(var(--H) * .74); } 82% { height: calc(var(--H) * .74); } 100% { height: calc(var(--H) + 12px); } }
-.fmx .authtabs, .fmx.authtabs {display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--sunk); margin-bottom: 16px;}
-.fmx .authtabs button, .fmx.authtabs button {padding: 9px 6px; border-radius: 11px; border: 0; background: transparent; font: 800 13.5px Vazirmatn, Tahoma, sans-serif; color: var(--muted); cursor: pointer;}
-.fmx .authtabs button.is-on, .fmx.authtabs button.is-on {background: var(--surface, #fff); color: var(--ink); box-shadow: 0 2px 8px rgba(0,0,0,.08);}
-.fmx .auth-links a, .fmx.auth-links a {text-decoration: underline; text-underline-offset: 3px;}
+
 .fmx .profile, .fmx.profile {margin-top:18px;max-width:760px}
 .fmx .profile h3, .fmx.profile h3 {margin-bottom:10px}
 .fmx .row4[hidden], .fmx.row4[hidden] {display:none}
@@ -265,8 +258,7 @@ dialog.fmx.dlg { border-radius: 24px; border: 1px solid var(--line); box-shadow:
 dialog.fmx.dlg { margin: auto; position: fixed; inset: 0; max-width: calc(100vw - 24px); height: fit-content; }
 dialog.fmx.dlg--auth { width: min(400px, calc(100vw - 24px)); }
 .fmx.amenu { z-index: 2147482000; }
-.link-gold { color: var(--gold-text); text-decoration: underline; text-underline-offset: 3px; }
-.pmissing { text-align: center; padding: 80px 16px; display: grid; gap: 14px; justify-items: center; }
+
 /* متن «دربارهٔ بازار» برای خزنده‌ها و خوانندگان، پیش از پانویس */
 .seo-text { padding: 56px 16px; background: var(--bg-2); border-top: 1px solid var(--line); color: var(--ink-dim); font-size: .95rem; line-height: 2; }
 .seo-text .wrap { max-width: 980px; margin: 0 auto; }
@@ -334,16 +326,6 @@ dialog.fmx.dlg--auth { width: min(400px, calc(100vw - 24px)); }
 .seo-fold__body { padding: 0 22px 22px; border-top: 1px solid var(--line); }
 
 /* ---------- صفحهٔ ملک: حکم، نقشه ---------- */
-.pverdict { margin: 14px 0 6px; padding: 12px 16px; border-radius: 16px; font-weight: 700; line-height: 1.9; font-size: .95rem;
-  background: color-mix(in srgb, var(--st-mid) 10%, var(--panel)); border: 1px solid color-mix(in srgb, var(--st-mid) 35%, transparent); color: var(--ink); }
-.pverdict[data-status="gold"] { background: color-mix(in srgb, var(--st-gold) 12%, var(--panel)); border-color: color-mix(in srgb, var(--st-gold) 45%, transparent); }
-.pverdict[data-status="ok"] { background: color-mix(in srgb, var(--st-ok) 10%, var(--panel)); border-color: color-mix(in srgb, var(--st-ok) 40%, transparent); }
-.pverdict[data-status="warm"], .pverdict[data-status="bad"] { background: color-mix(in srgb, var(--st-bad) 9%, var(--panel)); border-color: color-mix(in srgb, var(--st-bad) 35%, transparent); }
-.pmapbox { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
-.pmapbox h3 { margin-bottom: 10px; font-size: 1.05rem; }
-.pmap { height: 300px; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); z-index: 0; }
-.pmapbox__note { margin-top: 10px; font-size: .82rem; color: var(--ink-faint); }
-[data-theme="dark"] .pmap .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.5); }
 
 /* تم تاریک: نوشتهٔ کادرها روشن؛ انتخاب‌شده‌ها سبز فسفری */
 [data-theme="dark"] { --neon: #c8ff3e; }
@@ -351,7 +333,7 @@ dialog.fmx.dlg--auth { width: min(400px, calc(100vw - 24px)); }
 [data-theme="dark"] .searchbar__field.is-set { border-color: var(--neon); box-shadow: 0 0 0 1px color-mix(in srgb, var(--neon) 40%, transparent), 0 0 18px color-mix(in srgb, var(--neon) 18%, transparent); }
 [data-theme="dark"] .searchbar__field.is-set select, [data-theme="dark"] .searchbar__field.is-set label, [data-theme="dark"] .searchbar__field.is-set span { color: var(--neon); }
 [data-theme="dark"] .searchbar__field:focus-within { border-color: var(--neon); }
-[data-theme="dark"] .subp__opt.is-on, [data-theme="dark"] .auth__seg button.is-on, [data-theme="dark"] [data-ch].is-on, [data-theme="dark"] .thumbs button.is-on {
+[data-theme="dark"] .subp__opt.is-on, [data-theme="dark"] .auth__seg button.is-on, [data-theme="dark"] [data-ch].is-on {
   color: var(--neon) !important; border-color: var(--neon) !important; box-shadow: 0 0 14px color-mix(in srgb, var(--neon) 22%, transparent);
 }
 .sky-filterbar { padding-top: 28px; padding-bottom: 22px; }
@@ -426,7 +408,7 @@ dialog.fmx.dlg--auth { width: min(400px, calc(100vw - 24px)); }
 .ncard__badge, .hcard__badge { position: absolute; top: .5rem; right: .5rem; z-index: 3; }
 .ncard__media .ncard__swap { top: auto; bottom: .5rem; }
 .hcard { position: relative; }
-.dcard .dcard__tag.lbadge { position: absolute; }
+
 .hspot__txt .lbadge { align-self: flex-start; margin-bottom: 3px; font-size: .62rem; padding: 2px 7px; }
 
 /* دکمه‌های قلب و اشتراک روی کارت‌ها */
@@ -509,8 +491,8 @@ dialog.fmx.dlg--auth { width: min(400px, calc(100vw - 24px)); }
 .gglobe { position: relative; width: min(340px, 78vw); aspect-ratio: 1; margin-inline: auto; border-radius: 50%; overflow: hidden; isolation: isolate;
   box-shadow: 0 0 0 1px rgba(160, 200, 255, .18), 0 0 70px -6px rgba(110, 170, 255, .55), 0 0 160px -20px rgba(80, 140, 230, .45); }
 .gglobe__map { position: absolute; inset: 0; background: 0 50% / 200% 100% repeat-x; animation: gglobeSpin 40s linear infinite; }
-.gglobe.is-in .gglobe__map { background-image: url("/assets/vendor/globe/earth-night-1024.webp"); }
-[data-theme="light"] .gglobe.is-in .gglobe__map { background-image: url("/assets/vendor/globe/earth-day-1024.webp"); }
+.gglobe.is-in .gglobe__map { background-image: url("/assets/vendor/globe/earth-night.webp"); }
+[data-theme="light"] .gglobe.is-in .gglobe__map { background-image: url("/assets/vendor/globe/earth-day.webp"); }
 @keyframes gglobeSpin { to { background-position-x: -200%; } }
 /* سایه‌روشن کروی: نور از بالا-چپ، شب در لبهٔ راست، و جو آبی لبه */
 .gglobe__shade { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
@@ -524,13 +506,9 @@ dialog.fmx.dlg--auth { width: min(400px, calc(100vw - 24px)); }
   box-shadow: inset 0 0 26px 6px rgba(140, 200, 255, .55), inset -36px -18px 60px rgba(10, 30, 60, .35); }
 [data-theme="light"] .gglobe { box-shadow: 0 0 0 1px rgba(80, 130, 190, .2), 0 30px 70px -24px rgba(40, 80, 140, .5), 0 0 90px -20px rgba(110, 170, 255, .5); }
 /* نقطه‌های چشمک‌زن بازار ایران روی کره */
-.gglobe__pins b { position: absolute; left: var(--x); top: var(--y); width: 7px; height: 7px; border-radius: 50%; background: #c8ff3e; box-shadow: 0 0 10px #c8ff3e; animation: gpin 2.2s ease-in-out infinite; }
-.gglobe__pins b:nth-child(2) { animation-delay: .7s; }
-.gglobe__pins b:nth-child(3) { animation-delay: 1.4s; }
-[data-theme="light"] .gglobe__pins b { background: #e0a526; box-shadow: 0 0 10px #e0a526; }
-@keyframes gpin { 50% { transform: scale(1.8); opacity: .4; } }
+
 .lite .gglobe__map { animation-duration: 90s; }
-@media (prefers-reduced-motion: reduce) { .gglobe__map, .gglobe__pins b { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .gglobe__map { animation: none; } }
 .linkbtn{background:none;border:0;padding:0;color:var(--gold-text,#c8a03a);text-decoration:underline;cursor:pointer;font:inherit}
 [data-theme="dark"] .gglobe__map { filter: brightness(1.9) contrast(1.1) saturate(1.3); }
 
@@ -549,37 +527,26 @@ dialog.fmx.dlg--auth { width: min(400px, calc(100vw - 24px)); }
 /* عکس پس‌زمینهٔ تم روشن از پیش مات شده (۶ کیلوبایت)؛ دیگر فیلتر تار کردن زنده لازم نیست */
 /* هاله‌ها خودشان گرادیان نرم‌اند؛ فیلتر blur(70px) روی سه دایرهٔ بزرگ متحرک پرهزینه‌ترین بخش صفحه بود */
 
-
 /* ویترین فرصت‌های طلایی (رایانه): عنوان و کارت‌های بادبزنی در یک صفحه */
 @media (min-width: 861px) {
   .golden { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: calc(var(--nav-h) + .6rem) 0 .8rem; }
-  .golden__head { margin-bottom: .2rem; }
-  .golden__head .section-title { font-size: clamp(2rem, 3.2vw, 2.9rem); }
-  .golden__head .section-sub { font-size: .92rem; margin-top: .35rem; }
-  .deck__pinwrap { height: auto; padding-top: 0; }
-  .deck__stage { flex: none; height: min(56vh, 480px); max-height: none; }
+
   .dcard { width: clamp(176px, 15.5vw, 228px); }
-  .deck__hint { padding: .6rem 0 0; }
+  
 }
 
 /* ═════════════ نمای گوشی (فقط زیر ۸۶۰ پیکسل؛ رایانه دست نمی‌خورد) ═════════════ */
 @media (max-width: 860px) {
   /* ویترین: بدون فضای خالی صفحه‌ای؛ ردیف کارت‌ها با کشیدن افقی */
   .golden { padding: 3.2rem 0 1.4rem; }
-  .golden__head .section-title { font-size: clamp(1.55rem, 6.4vw, 2.1rem); line-height: 1.45; }
-  .golden__head .section-sub { font-size: .88rem; }
-  .deck__pinwrap { height: auto; padding-top: .6rem; }
-  .deck__stage { max-height: none; }
-  .deck__stage.is-row .dcard { flex: 0 0 min(72%, 280px); width: auto; aspect-ratio: 3/4; transform: none !important; }
-  .deck__hint { display: none; }
-  .dcard__info b { font-size: .92rem; }
+
   .dcard .cacts { opacity: 1; transform: none; }
 
   /* طبقه‌ها: بدون پین؛ همهٔ پنل‌ها زیر هم */
   .floors.is-static .floors__pin { height: auto; overflow: visible; padding: 3rem 0 2rem; display: block; }
   .floors.is-static .floors__body { display: flex; flex-direction: column; gap: 1.2rem; }
   .floors.is-static .floors__visual { order: 0; max-width: 420px; margin: 0 auto; width: 100%; }
-  .floors.is-static .floors__cursor, .floors.is-static .floors__cursor-label, .floors.is-static .floors__rail { display: none !important; }
+  .floors.is-static .floors__cursor, .floors.is-static .floors__cursor-label { display: none !important; }
   .floors.is-static .floors__panels { display: flex; flex-direction: column; gap: 1rem; min-height: 0 !important; }
   .floors.is-static .fpanel { visibility: visible; opacity: 1; padding: 1.1rem 1.1rem; transform: none !important; }
   .floors.is-static .fpanel__head, .floors.is-static .fpanel__col { opacity: 1 !important; visibility: visible !important; transform: none !important; }
@@ -651,13 +618,6 @@ dialog.fmx.dlg--auth { width: min(400px, calc(100vw - 24px)); }
 @media (max-width: 860px) {
   /* ویترین: عنوان و بادبزن در یک صفحه */
   .golden { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: calc(var(--nav-h) + .4rem) 0 .6rem; }
-  .golden__head { margin-bottom: .2rem; }
-  .golden__head .eyebrow { display: none; }
-  .golden__head .section-sub { font-size: .8rem; line-height: 1.8; margin-top: .2rem; }
-  .deck__stage:not(.is-row) { height: min(52svh, 360px); flex: none; }
-  .deck__stage:not(.is-row) .dcard { width: min(42vw, 176px); }
-  .dcard__score { transform: scale(.85); }
-  .dcard__tag.lbadge { font-size: .58rem; }
 
   /* طبقه‌ها: ثابت با اسکرول، چیدمان فشرده */
   .floors.is-mob .floors__pin { height: 100vh; height: 100svh; display: flex; flex-direction: column; justify-content: flex-start; padding: calc(var(--nav-h) + .3rem) 0 .5rem; overflow: hidden; }
@@ -711,8 +671,7 @@ dialog.fmx.dlg--auth { width: min(400px, calc(100vw - 24px)); }
 /* گوشی، دور سوم: چرخ‌فلک ویترین، فاصلهٔ کمتر بین بخش‌ها، نقطه‌های عکس همیشه پیدا */
 @media (max-width: 860px) {
   .golden { justify-content: flex-start; padding-top: calc(var(--nav-h) + 1rem); }
-  .deck__stage:not(.is-row) { height: min(56svh, 420px); margin-top: .6rem; }
-  .deck__stage:not(.is-row) .dcard { width: min(60vw, 236px); }
+
   .gallery { padding-top: 2.2rem; }
   .gallery__head { margin-bottom: 1.2rem; }
   .problem { padding: 2.6rem 0 2.2rem; }
@@ -728,7 +687,7 @@ dialog.fmx.dlg--auth { width: min(400px, calc(100vw - 24px)); }
 @media (hover: none) { .ncard__dots { opacity: 1; } .ncard__swap { opacity: .9; } }
 @media (max-width: 860px) {
   .golden { min-height: 0; padding-bottom: 1rem; }
-  .deck__stage:not(.is-row) { height: calc(min(60vw, 236px) * 1.38 + 40px); }
+  
 }
 
 /* ═══ فاصلهٔ استاندارد بین بخش‌ها (رایانه و گوشی): نه خیلی زیاد، نه خیلی کم ═══ */
@@ -756,9 +715,9 @@ dialog.fmx.dlg--auth { width: min(400px, calc(100vw - 24px)); }
 }
 @media (min-width: 861px) { .gallery__head { margin-bottom: calc(var(--sec-y) + 76px); } }
 @media (min-width: 861px) {
-  .deck__stage { height: min(50vh, 430px); }
+  
   .golden { padding-bottom: calc(var(--sec-y) * .4); }
-  .deck__hint { padding-top: .2rem; }
+  
 }
 
 /* شکارهای بازار بدون پین (گوشی و دستگاه ضعیف): نوار باید از عرض صفحه پهن‌تر باشد تا با انگشت کشیده شود */
@@ -805,13 +764,11 @@ dialog.fmx.dlg--auth { width: min(400px, calc(100vw - 24px)); }
 .hcard__lock i { font-style: normal; font-size: 1.6rem; }
 .hcard__lock b { font-size: .95rem !important; }
 .hcard__lock .btn { text-shadow: none; padding: .5rem 1rem; font-size: .8rem; }
-.ncard__lock { display: block; margin-top: .3rem; font-size: .72rem; color: var(--ink-faint); }
-.ncard__lock i { font-style: normal; color: var(--gold); font-weight: 700; }
 
 /* پنجرهٔ انتخاب شهر باز است: دکمهٔ دستیار و «بالا» پنهان تا دکمهٔ تأیید زیرشان نرود */
 body.cpick-open .chat-fab, body.cpick-open .totop { opacity: 0; pointer-events: none; }
 /* مشترک فعال: قفل‌ها پنهان */
-html.is-sub .ncard__lock, html.is-sub .lockteaser { display: none !important; }
+html.is-sub .lockteaser { display: none !important; }
 /* گوشی کوتاه: جملهٔ زیر پرسش هم بماند (کوچک‌تر) */
 @media (max-width: 560px) and (max-height: 760px) {
   .hero__sub { display: block !important; font-size: .78rem !important; line-height: 1.8 !important; padding: .6rem .85rem !important; }
@@ -837,8 +794,6 @@ html.is-sub .ncard__lock, html.is-sub .lockteaser { display: none !important; }
   transition: opacity .3s ease, scale .8s cubic-bezier(.2, 1.3, .35, 1), border-color .3s, box-shadow .3s; will-change: scale, opacity; }
 .hspot.is-on { scale: 1; opacity: 1; translate: 0 0; }
 .hspot.is-out { scale: .1; opacity: 0; translate: 0 0; transition: opacity .35s ease .25s, scale .6s cubic-bezier(.6, 0, .85, .45); }
-@keyframes hsPing { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--gold) 75%, transparent), 0 0 14px var(--gold); }
-  100% { box-shadow: 0 0 0 12px transparent, 0 0 14px var(--gold); } }
 
 @media (prefers-reduced-motion: reduce) { .hspot { scale: 1; transition: opacity .4s; } .hspot.is-out { scale: 1; } }
 
@@ -923,29 +878,19 @@ html.is-sub .ncard__lock, html.is-sub .lockteaser { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .alertbtn__bell { animation: none; } }
 .alrt__p { margin: 0; font-size: .82rem; color: var(--ink-faint); line-height: 1.9; }
 .alrt__ok { margin: 0; font-weight: 800; color: var(--gold); }
-.alrt__h { font-size: .86rem; margin-top: .3rem; }
+
 .alrt__list { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
 .alrt__list li { display: flex; justify-content: space-between; gap: .6rem; align-items: center; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: 12px; font-size: .82rem; }
 .alrt__list button { background: none; border: 0; color: #d6452f; font: inherit; font-weight: 700; cursor: pointer; }
 .alrt__link { text-align: center; }
 
 /* ویترین: امتیاز زیر دکمه‌های قلب و اشتراک (پنهان نشود) و «چرا ارزان‌تر؟» روی زمینهٔ تیرهٔ کارت خوانا (نام عامل + درصد) */
-.dcard__score { top: 50px; }
+
 .dcard .why { color: rgba(255,255,255,.86); text-shadow: 0 1px 2px rgba(0,0,0,.55); }
 .dcard .why b { color: #fff; }
 .dcard .why bdi { color: #ff9b85; }
 /* خبرم کن: انتخاب کانال (بله فعال و پیش‌فرض، پیامک به‌زودی) */
-.alrt__ch { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
-.alrt__c { display: flex; gap: .55rem; align-items: center; text-align: right; padding: .6rem .7rem; border-radius: 14px; border: 1.5px solid var(--line); background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.alrt__c i { font-style: normal; font-size: 1.25rem; }
-.alrt__c span { display: grid; gap: .1rem; min-width: 0; }
-.alrt__c b { font-size: .86rem; }
-.alrt__c small { font-size: .7rem; line-height: 1.6; color: var(--ink-faint); overflow-wrap: anywhere; }
-.alrt__c.is-on { border-color: #2fbf71; background: rgba(47,191,113,.1); box-shadow: 0 0 0 3px rgba(47,191,113,.12); }
-.alrt__c.is-on b::after { content: " ✓"; color: #2fbf71; }
-.alrt__c.is-off { opacity: .55; }
-.alrt__test { justify-self: start; background: none; border: 0; padding: .2rem 0; color: var(--gold); font: inherit; font-size: .84rem; font-weight: 800; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
-@media (max-width: 420px) { .alrt__ch { grid-template-columns: 1fr; } }
+
 /* بار دوم به بعد در همین نشست (و برگشت به صفحهٔ اول): صفحهٔ بارگذاری اصلاً نمی‌آید */
 
 /* ===== فیلتر پیشرفته: پنجرهٔ جمع‌وجور با اسکرول داخلی ===== */
@@ -972,7 +917,7 @@ html.is-sub .ncard__lock, html.is-sub .lockteaser { display: none !important; }
 .advf.is-sheet .advf__range input { padding: 8px 10px; font-size: .85rem; border-radius: 10px; }
 .advf.is-sheet .advf__foot { flex: none; margin: 0; padding: 10px 18px calc(10px + env(safe-area-inset-bottom)); }
 @media (max-width: 560px) { .advf.is-sheet .advf__grid { grid-template-columns: 1fr; } }
-body.adv-open .chatfab, body.adv-open #chatFab, body.adv-open .totop { visibility: hidden; }
+body.adv-open #chatFab, body.adv-open .totop { visibility: hidden; }
 /* فهرست شهرها: اسکرول فقط داخل خودش */
 .cpick, .cpick__list { overscroll-behavior: contain; }
 /* ===== ماشین‌حساب قیمت منصفانه ===== */
@@ -1019,8 +964,7 @@ body.adv-open .chatfab, body.adv-open #chatFab, body.adv-open .totop { visibilit
 .est__wait i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(127,127,127,.3); border-top-color: var(--gold); animation: estSpin .8s linear infinite; }
 @keyframes estSpin { to { transform: rotate(360deg); } }
 @media (max-width: 640px) { .est__card { padding: 18px 14px; } .est__row--loc { grid-template-columns: 1fr; } .est__out { grid-template-columns: 1fr; } .est__go { width: 100%; } }
-.alrt__ch--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 520px) { .alrt__ch--3 { grid-template-columns: 1fr; } }
+
 /* ===== مجلهٔ فرصت ملک (صفحهٔ اول) ===== */
 .mag { padding: 56px 16px 40px; }
 .mag__in { max-width: 1120px; margin: 0 auto; }
@@ -1081,11 +1025,8 @@ body.adv-open .chatfab, body.adv-open #chatFab, body.adv-open .totop { visibilit
 .art-video figcaption { margin-top: 8px; font-size: .85rem; opacity: .7; text-align: center; }
 
 /* «خبرم کن»: وضعیت اتصال کانال و برچسب کانال هر هشدار */
-.alrt__st { display: grid; gap: .15rem; padding: .7rem .85rem; border-radius: 14px; border: 1.5px dashed var(--line); font-weight: 800; font-size: .9rem; }
-.alrt__st small { font-weight: 500; font-size: .76rem; color: var(--ink-faint); line-height: 1.8; }
-.alrt__st.is-ok { border-style: solid; border-color: #2fbf71; background: rgba(47,191,113,.1); color: #1f9a58; }
+
 .alrt__tag { font-style: normal; font-size: .72rem; font-weight: 800; padding: .1rem .45rem; margin-inline-end: .45rem; border-radius: 999px; background: rgba(127,127,127,.12); white-space: nowrap; }
-@media (max-width: 420px) { .alrt__ch { grid-template-columns: 1fr 1fr; } }
 
 /* «خبرم کن»: وضعیت کلی، مرحله‌ها و هشدار چشمک‌زن وقتی هنوز هشداری ثبت نشده */
 .alrt__banner { display: grid; gap: .2rem; padding: .75rem .9rem; border-radius: 14px; font-weight: 900; font-size: .92rem; }
@@ -1094,15 +1035,8 @@ body.adv-open .chatfab, body.adv-open #chatFab, body.adv-open .totop { visibilit
 .alrt__banner.is-warn { background: rgba(232,150,30,.13); border: 1.5px solid #e8961e; color: #b86e05; animation: alrtBlink 1.6s ease-in-out infinite; }
 @keyframes alrtBlink { 0%, 100% { box-shadow: 0 0 0 0 rgba(232,150,30,.0); } 50% { box-shadow: 0 0 0 5px rgba(232,150,30,.28); } }
 .alrt__trial { margin: 0; font-size: .8rem; font-weight: 700; color: var(--gold); }
-.alrt__step { display: grid; gap: .15rem; padding: .6rem .8rem; border-radius: 12px; border: 1.5px solid var(--line); font-size: .82rem; }
-.alrt__step b { font-size: .86rem; }
-.alrt__step span { color: var(--ink-faint); line-height: 1.8; }
-.alrt__step.is-done { border-color: #2fbf71; }
-.alrt__step.is-done b::after { content: " ✓"; color: #2fbf71; }
-.alrt__step.is-todo { border-color: #e8961e; background: rgba(232,150,30,.08); animation: alrtBlink 1.6s ease-in-out infinite; }
-.alrt__step.is-todo span { color: inherit; font-weight: 700; }
-.alrt__step.is-wait { opacity: .6; border-style: dashed; }
-@media (prefers-reduced-motion: reduce) { .alrt__banner.is-warn, .alrt__step.is-todo { animation: none; } }
+
+@media (prefers-reduced-motion: reduce) { .alrt__banner.is-warn { animation: none; } }
 
 /* «خبرم کن» ساده: یک جملهٔ اصلی، یک دکمهٔ اصلی */
 .alrt__lead { margin: 0; font-size: .98rem; font-weight: 800; line-height: 2; }
@@ -1230,7 +1164,7 @@ body.adv-open .chatfab, body.adv-open #chatFab, body.adv-open .totop { visibilit
 .cbox__v { font-size: 1.35rem; font-weight: 900; line-height: 1.6; }
 .cbox__v small { font-size: .8rem; font-weight: 700; }
 .cbox__mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: clamp(1.02rem, 4.6vw, 1.3rem); letter-spacing: .04em; text-align: left; direction: ltr; white-space: nowrap; }
-.cbox__sm { font-size: clamp(.72rem, 3.2vw, .92rem); white-space: normal; word-break: break-all; }
+
 .cbox__copies { display: flex; flex-wrap: wrap; gap: 8px; }
 .cbox__copies button { min-height: 42px; padding: 6px 14px; border-radius: 999px; border: 1px solid #d5a626; background: transparent; color: inherit; font: inherit; font-size: .85rem; font-weight: 800; cursor: pointer; }
 .cbox__copies button:hover { background: rgba(213, 166, 38, .14); }
