@@ -40,6 +40,9 @@ const UI = (() => {
   const I = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8 6 18M18 6l1.8-1.8"/>',
     moon: '<path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a6.8 6.8 0 0 0 10.7 10.7z"/>',
+    bed: '<path d="M3 19v-7h18v7M3 16h18M5 12V7a1.5 1.5 0 011.5-1.5h11A1.5 1.5 0 0119 7v5M8 12v-2h8v2"/>',
+    date: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+    drop: '<path d="M3 6l6.5 6.5 4-4L21 16M21 10v6h-6"/>',
     home: '<path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',
     car: '<path d="M5 16l1.5-5.2A2 2 0 018.4 9.3h7.2a2 2 0 011.9 1.5L19 16M4 16h16v3a1 1 0 01-1 1h-1.5a1 1 0 01-1-1v-1h-9v1a1 1 0 01-1 1H5a1 1 0 01-1-1z"/><circle cx="7.5" cy="16.5" r=".6"/><circle cx="16.5" cy="16.5" r=".6"/>',
     spark: '<path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z" fill="currentColor" stroke="none"/>',

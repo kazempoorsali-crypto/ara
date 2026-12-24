@@ -1200,3 +1200,9 @@ body.adv-open #chatFab, body.adv-open .totop { visibility: hidden; }
 /* شناوری نرم خط آسمان، ماه و ابرها: فقط transform/opacity در CSS تا روی کارت گرافیک اجرا شود و با بار صفحه پرش نکند */
 
 .hero__stage.is-off, .hero__stage.is-off *, .hero__stage.is-off *::before, .hero__stage.is-off *::after { animation-play-state: paused !important; }
+
+/* دکمه‌های برجسته و کادرهای لبه‌دار در صفحهٔ حساب، هم‌سبک صفحهٔ اول */
+.fmx .btn--hot, .fmx.btn--hot { background: linear-gradient(180deg, #f3d073, #d5a626 60%, #c99a1d); color: #14241c; box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 4px 0 #9c7411, 0 16px 26px -10px rgba(0,0,0,.4); }
+@media (hover: hover) { .fmx .btn--hot:hover, .fmx.btn--hot:hover { background: linear-gradient(180deg, #f7da8a, #dcae30 60%, #cfa024); color: #14241c; } }
+.fmx .btn--hot:active, .fmx.btn--hot:active { transform: translateY(3px); box-shadow: inset 0 2px 5px rgba(0,0,0,.25), 0 1px 0 #9c7411; }
+.fmx.panel-card, .fmx .panel-card, .fmx .empty { box-shadow: var(--d3); }

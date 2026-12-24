@@ -691,6 +691,9 @@ const App = (() => {
     setInterval(pull, 300000);   // هر ۵ دقیقه (در برگهٔ پنهان هیچ درخواستی نمی‌رود)
     document.addEventListener("visibilitychange", () => { if (!document.hidden) pull(); });
   }
+  // آیکن سه‌بعدی کنار هر مشخصهٔ آگهی، بر پایهٔ نام همان مشخصه
+  const FACT_IC = [["متراژ|زمین|بنا", "teal", "expand"], ["اتاق|خواب", "rose", "bed"], ["سال|سن", "gold", "date"], ["طبقه", "blue", "layers"], ["نوع|کاربری", "green", "home"]];
+  const factIcon = (k) => { const m = FACT_IC.find(([re]) => new RegExp(re).test(k)) || ["", "gold", "spark"]; return `<i class="i3 i3--${m[1]}">${icon(m[2])}</i>`; };
   /* عمق و سه‌بعدی: کج شدن کارت با نشانگر و نور دنبال‌کننده؛ فقط دستگاه دارای نشانگر و بدون «کاهش حرکت» */
   function depthFX() {
     if (!matchMedia("(hover: hover) and (pointer: fine)").matches || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -1401,7 +1404,7 @@ const App = (() => {
           <button type="button" class="chip ${F.opp ? "is-on" : ""}" id="oppChip" aria-pressed="${!!F.opp}">${icon("spark", 'width="14"')} فقط فرصت‌ها</button>
           <button type="button" class="chip ${!F.opp ? "is-on" : ""}" id="allAdsChip" aria-pressed="${!F.opp}">${icon("list", 'width="14"')} همه آگهی‌ها</button>
         </div>
-        <button type="button" class="chip ${F.drop ? "is-on" : ""}" id="dropChip">📉 فروشندهٔ پول‌لازم (کاهش قیمت)</button><button type="button" class="chip ${F.owner ? "is-on" : ""}" id="ownerChip" title="بدون آگهی‌های دفاتر و مشاوران املاک؛ ${FW("ویژهٔ مشترکان")}">👤 فقط آگهی‌های شخصی</button><button type="button" class="chip chip--sus ${F.sus ? "is-on" : ""}" id="susChip" title="${FW("فقط برای مشترکان")}، همراه با دلیل مشکوک بودن">${icon("lock", 'width="14"')} آگهی‌های مشکوک</button>`;
+        <button type="button" class="chip ${F.drop ? "is-on" : ""}" id="dropChip"><i class="i3 i3--red">${icon("drop")}</i>فروشندهٔ پول‌لازم (کاهش قیمت)</button><button type="button" class="chip ${F.owner ? "is-on" : ""}" id="ownerChip" title="بدون آگهی‌های دفاتر و مشاوران املاک؛ ${FW("ویژهٔ مشترکان")}"><i class="i3 i3--blue">${icon("user")}</i>فقط آگهی‌های شخصی</button><button type="button" class="chip chip--sus ${F.sus ? "is-on" : ""}" id="susChip" title="${FW("فقط برای مشترکان")}، همراه با دلیل مشکوک بودن">${icon("lock", 'width="14"')} آگهی‌های مشکوک</button>`;
       $("#dds").innerHTML = html;
       UI.hscroll($("#dds"));
       $("#ddMulti")?.addEventListener("change", (e) => { multiPick = e.target.checked; });
@@ -1906,8 +1909,8 @@ const App = (() => {
 
     return `<section class="block why"><h2>تحلیل قیمت و عوامل مؤثر<small>آنچه در محاسبه لحاظ شده، دلایل احتمالی قیمت مناسب، و نکات نیازمند استعلام</small></h2>
       <div class="why__grid">
-        <div class="why__col"><h3>${icon("check")} در این برآورد لحاظ شده</h3>${l.verdict ? list(done) : "<p>این آگهی هنوز سنجیده نشده؛ در این محله آگهی کافی برای مقایسه نیست.</p>"}</div>
-        <div class="why__col"><h3>${icon("info")} ${reasonTitle}</h3>${priceReasonsHtml}</div>
+        <div class="why__col"><h3><i class="i3 i3--green">${icon("check")}</i> در این برآورد لحاظ شده</h3>${l.verdict ? list(done) : "<p>این آگهی هنوز سنجیده نشده؛ در این محله آگهی کافی برای مقایسه نیست.</p>"}</div>
+        <div class="why__col"><h3><i class="i3 i3--blue">${icon("info")}</i> ${reasonTitle}</h3>${priceReasonsHtml}</div>
         <div class="why__col why__col--warn"><h3>${icon("alert")} پیش از خرید استعلام کن</h3>${caution.length ? list(caution) : "<p>پرچمی پیدا نشد؛ در متن آگهی نشانهٔ سند ناقص، مستأجر یا عکس غیرواقعی نبود. سند، پایان‌کار و بدهی را باز هم استعلام کن.</p>"}</div>
       </div></section>`;
   }
@@ -1976,8 +1979,8 @@ const App = (() => {
             <div class="ad__price">${UI.priceHTML(l, true)}</div>
           </header>
           ${profitCard(l)}
-          ${l.verdict && !l.excluded && l.deal !== "rent" && l.deal !== "daily" ? `<button type="button" class="btn btn--line btn--block ad__sheet" data-adsheet>📄 برگهٔ تحلیل قیمت (ویژهٔ مشاوران و مذاکرهٔ خرید)</button>` : ""}
-          <div class="facts">${facts.filter(([, x]) => x).map(([k, x]) => `<div><span>${k}</span><b>${esc(x)}</b></div>`).join("")}</div>
+          ${l.verdict && !l.excluded && l.deal !== "rent" && l.deal !== "daily" ? `<button type="button" class="btn btn--line btn--block ad__sheet" data-adsheet><i class="i3 i3--blue">${icon("list")}</i>برگهٔ تحلیل قیمت (ویژهٔ مشاوران و مذاکرهٔ خرید)</button>` : ""}
+          <div class="facts">${facts.filter(([, x]) => x).map(([k, x]) => `<div>${factIcon(k)}<span>${k}</span><b>${esc(x)}</b></div>`).join("")}</div>
           <div class="mobile-only">${valuationCard(l)}</div>
           ${l.history && l.history.length > 1 ? `<section class="block"><h2>تاریخچه قیمت</h2>${UI.spark(l.history, l.deal)}</section>` : ""}
           ${priceIdCard(l)}
