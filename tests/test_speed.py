@@ -83,6 +83,10 @@ hero_css = (ROOT / "assets/site/css/main.css").read_text(encoding="utf-8")
 check("ماکت رنگی نام تازه دارد", "hero/maket-rangi-day.webp" in hero_css and "hero/maket-day.webp" not in hero_css
       and '"maket-rangi"' in (ROOT / "assets/site/js/app.js").read_text(encoding="utf-8"))
 
+# دکمهٔ «بالای صفحه» یک بار ناخواسته حذف شده بود؛ در صفحهٔ اول و صفحهٔ آسمان باید بماند
+for pg in ("index.html", "sky.html"):
+    check(f"دکمهٔ بالای صفحه در {pg} هست", 'id="toTop"' in (ROOT / pg).read_text(encoding="utf-8"))
+
 # یک ساختار: نه انتخاب طراحی، نه لایهٔ موازی، نه دادهٔ ساختگی
 front = {p: p.read_text(encoding="utf-8-sig") for p in [*ROOT.glob("*.html"), *(ROOT / "assets/js").glob("*.js"), *(ROOT / "assets/css").glob("*.css"), *(ROOT / "assets/site").rglob("*.*")]}
 bad = [p.name for p, t in front.items() if re.search(r"data-design|fmDesign|SAMPLE_LISTINGS|useSamples|name=\"design\"", t)]
