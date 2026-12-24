@@ -93,13 +93,14 @@
       <h2 class="section-title is-center">قیمت هر متر محله‌ها</h2>
       <p class="sky-filterbar__hint">منطقه را انتخاب کنید؛ کرهٔ زمین به همان‌جا پرواز می‌کند و نقشهٔ محله‌ها زیر کره همان‌جا را نشان می‌دهد.</p>
       <div class="homefilter__inner">
+        <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i3-map" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol><symbol id="i3-wave" viewBox="0 0 24 24"><path d="M2.5 9c3-3 5-3 7.5 0s5 3 7.5 0 3-2 4-2M2.5 16c3-3 5-3 7.5 0s5 3 7.5 0 3-2 4-2"/></symbol><symbol id="i3-rain" viewBox="0 0 24 24"><path d="M7 14.5a4 4 0 1 1 .7-7.9 5.2 5.2 0 0 1 9.9 1.6A3.2 3.2 0 0 1 17 14.5zM8 18l-1 2.5M12.5 18l-1 2.5M17 18l-1 2.5"/></symbol><symbol id="i3-city" viewBox="0 0 24 24"><path d="M4 21V9l6-3v15M10 21V4l9 4v13M2.5 21h19M14 11h1.5M14 15h1.5M7 12v.01M7 16v.01"/></symbol><symbol id="i3-dome" viewBox="0 0 24 24"><path d="M12 2.5V5M6 13c0-5 6-5 6-8 0 3 6 3 6 8zM5 13h14v8H5zM10 21v-3.5a2 2 0 0 1 4 0V21"/></symbol><symbol id="i3-arch" viewBox="0 0 24 24"><path d="M3 21V5h18v16M3 21h18M7 21v-7c0-3 2-3.5 5-6 3 2.5 5 3 5 6v7"/></symbol></svg>
         <div class="vcat-Bar" id="visualCats" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;justify-content:center;">
-          <button type="button" class="btn btn--ghost is-on" data-vp="" data-vc="" style="border-radius:100px;font-size:13px;padding:8px 16px;">🔥 همهٔ ایران</button>
-          <button type="button" class="btn btn--ghost" data-vp="mazandaran" data-vc="" style="border-radius:100px;font-size:13px;padding:8px 16px;">🌊 مازندران و ساحلی</button>
-          <button type="button" class="btn btn--ghost" data-vp="gilan" data-vc="rasht" style="border-radius:100px;font-size:13px;padding:8px 16px;">🌧️ رشت و گیلان</button>
-          <button type="button" class="btn btn--ghost" data-vp="tehran" data-vc="tehran" style="border-radius:100px;font-size:13px;padding:8px 16px;">🏙️ تهران و البرز</button>
-          <button type="button" class="btn btn--ghost" data-vp="khorasan_razavi" data-vc="mashhad" style="border-radius:100px;font-size:13px;padding:8px 16px;">🕌 مشهد</button>
-          <button type="button" class="btn btn--ghost" data-vp="fars" data-vc="shiraz" style="border-radius:100px;font-size:13px;padding:8px 16px;">🏛️ شیراز و اصفهان</button>
+          <button type="button" class="btn btn--ghost is-on" data-vp="" data-vc="" style="border-radius:100px;font-size:13px;padding:8px 16px;"><i class="i3 i3--red"><svg aria-hidden="true"><use href="#i3-map"/></svg></i>همهٔ ایران</button>
+          <button type="button" class="btn btn--ghost" data-vp="mazandaran" data-vc="" style="border-radius:100px;font-size:13px;padding:8px 16px;"><i class="i3 i3--teal"><svg aria-hidden="true"><use href="#i3-wave"/></svg></i>مازندران و ساحلی</button>
+          <button type="button" class="btn btn--ghost" data-vp="gilan" data-vc="rasht" style="border-radius:100px;font-size:13px;padding:8px 16px;"><i class="i3 i3--teal"><svg aria-hidden="true"><use href="#i3-rain"/></svg></i>رشت و گیلان</button>
+          <button type="button" class="btn btn--ghost" data-vp="tehran" data-vc="tehran" style="border-radius:100px;font-size:13px;padding:8px 16px;"><i class="i3 i3--blue"><svg aria-hidden="true"><use href="#i3-city"/></svg></i>تهران و البرز</button>
+          <button type="button" class="btn btn--ghost" data-vp="khorasan_razavi" data-vc="mashhad" style="border-radius:100px;font-size:13px;padding:8px 16px;"><i class="i3 i3--gold"><svg aria-hidden="true"><use href="#i3-dome"/></svg></i>مشهد</button>
+          <button type="button" class="btn btn--ghost" data-vp="fars" data-vc="shiraz" style="border-radius:100px;font-size:13px;padding:8px 16px;"><i class="i3 i3--rose"><svg aria-hidden="true"><use href="#i3-arch"/></svg></i>شیراز و اصفهان</button>
         </div>
         <div class="searchbar" role="group" aria-label="فیلتر منطقه">
           <label class="searchbar__field"><span>استان</span><select id="fProvince"><option value="">همهٔ استان‌ها</option></select></label>

@@ -2550,3 +2550,73 @@ html {
 .psheet__x { background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
 
 .ownlock { grid-column: 1 / -1; display: grid; gap: 10px; justify-items: start; padding: 20px; border-radius: 18px; border: 1.5px solid rgba(213,166,38,.5); background: rgba(213,166,38,.1); line-height: 2; }
+
+/* ==========================================================================
+   هماهنگی با صفحهٔ اول: همان رنگ‌ها، آیکن‌های سه‌بعدی، دکمه‌های برجسته و کارت‌های لبه‌دار
+   ========================================================================== */
+:root:not(.is-admin) {
+  --paper: #f6f1e4; --paper-2: #eee7d6; --surface: #fffdf8; --sunk: #efe9da; --moss: #e2eee6;
+  --narenj: #d9482f; --narenj-2: #b9351f; --narenj-soft: #fbe3dc;
+  --v2-hi: #96741a; --v2-hi-ink: #fffdf8;
+  --edge: rgba(88,72,32,.16); --lip: #fff; --well: rgba(88,72,32,.13);
+  --d3: inset 0 1px 0 var(--lip), 0 3px 0 var(--edge), 0 22px 36px -22px rgba(70,58,28,.42);
+  --d2: inset 0 1px 0 var(--lip), 0 2px 0 var(--edge), 0 8px 14px -9px rgba(70,58,28,.4);
+  --shadow-1: var(--d3);
+}
+:root:not(.is-admin)[data-theme="dark"] {
+  --paper: #0e1c15; --paper-2: #12231b; --surface: #15261d; --sunk: #0b1611; --moss: #1a3024;
+  --narenj: #f0785a; --narenj-2: #f59a82; --narenj-soft: #3a2018;
+  --v2-hi: #f4d37a; --v2-hi-ink: #14241c;
+  --edge: rgba(0,0,0,.38); --lip: rgba(255,255,255,.09); --well: rgba(0,0,0,.4);
+  --d3: inset 0 1px 0 var(--lip), 0 3px 0 var(--edge), 0 24px 40px -22px rgba(0,0,0,.75);
+  --d2: inset 0 1px 0 var(--lip), 0 2px 0 var(--edge), 0 8px 14px -9px rgba(0,0,0,.6);
+}
+.i3 { --c1: #58c79c; --c2: #14704f; flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; margin-inline-end: .45em; vertical-align: middle; border-radius: 30%; font-style: normal; color: #fff;
+  background: linear-gradient(160deg, var(--c1), var(--c2)); box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 3px rgba(0,0,0,.25), 0 3px 6px -2px rgba(0,0,0,.45); }
+.i3 svg, .why__col h3 .i3 svg { width: 64%; height: 64%; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.i3--blue { --c1: #5b9ce6; --c2: #1f4f93; } .i3--teal { --c1: #46bcc4; --c2: #11656e; } .i3--gold { --c1: #eab73c; --c2: #946508; }
+.i3--rose { --c1: #dc7d9b; --c2: #8c2f50; } .i3--red { --c1: #f0785a; --c2: #a52f1c; } .i3--green { --c1: #45b98b; --c2: #0d5f43; }
+
+/* دکمه‌ها: طلایی اصلی، لبهٔ ضخیم، فرو رفتن با فشار */
+:root:not(.is-admin) .btn--hot { background: linear-gradient(180deg, #f3d073, #d5a626 60%, #c99a1d); color: #14241c;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 -2px 4px rgba(0,0,0,.12), 0 4px 0 #9c7411, 0 16px 26px -10px rgba(0,0,0,.4) !important; }
+:root:not(.is-admin) .btn--hot::before { display: none; }
+:root:not(.is-admin) .btn--hot::after { background: none; }
+:root:not(.is-admin) .btn--hot:hover { background: linear-gradient(180deg, #f7da8a, #dcae30 60%, #cfa024); color: #14241c; }
+:root:not(.is-admin) .btn--hot:active { box-shadow: inset 0 2px 5px rgba(0,0,0,.25), 0 1px 0 #9c7411 !important; }
+:root:not(.is-admin) .btn--ink, :root:not(.is-admin) .btn--gold { background: linear-gradient(180deg, #24523f, #14382a); color: #fffdf8;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 3px 0 #0a2118, 0 12px 20px -10px rgba(0,0,0,.45); }
+:root:not(.is-admin) .btn--ink:hover, :root:not(.is-admin) .btn--gold:hover { background: linear-gradient(180deg, #2c6049, #194433); color: #fffdf8; }
+:root:not(.is-admin) .btn--line { background: var(--surface); border: 1px solid var(--line-2); box-shadow: var(--d2); }
+:root:not(.is-admin) .btn--ink:active, :root:not(.is-admin) .btn--gold:active, :root:not(.is-admin) .btn--line:active { transform: translateY(2px); box-shadow: inset 0 2px 4px rgba(0,0,0,.2); }
+
+/* سربرگ و نوار جست‌وجو */
+:root:not(.is-admin) .top__in { box-shadow: var(--d3); }
+:root:not(.is-admin) .nav a.is-on, :root:not(.is-admin)[data-theme="dark"] .nav a.is-on { background: linear-gradient(180deg, #24523f, #14382a); color: #fffdf8; box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 2px 0 #0a2118; }
+:root:not(.is-admin) .kicker::before, :root:not(.is-admin)[data-theme="dark"] .kicker::before { background: #d5a626; box-shadow: none; }
+:root:not(.is-admin) .sbar__q { box-shadow: var(--d3); }
+:root:not(.is-admin) .dd > button, :root:not(.is-admin) .chip { box-shadow: var(--d2); }
+:root:not(.is-admin) .dd > button:active, :root:not(.is-admin) .chip:active { transform: translateY(2px); box-shadow: inset 0 2px 4px rgba(0,0,0,.14); }
+/* کلیدهای چندحالته: شیار فرورفته، گزینهٔ روشن برجسته */
+:root:not(.is-admin) .seg, :root:not(.is-admin) .mode-switcher { background: var(--sunk); border-color: transparent; box-shadow: inset 0 2px 4px var(--well), 0 1px 0 var(--lip); }
+:root:not(.is-admin) .mode-switcher .chip { box-shadow: none; background: none; color: var(--ink-2); }
+:root:not(.is-admin) .seg button.is-on, :root:not(.is-admin) .mode-switcher .chip.is-on { background: var(--surface); color: var(--ink); text-shadow: none; box-shadow: var(--d2); }
+:root:not(.is-admin)[data-theme="dark"] .seg button.is-on, :root:not(.is-admin)[data-theme="dark"] .mode-switcher .chip.is-on { background: #24523f; color: #fffdf8; text-shadow: none; }
+:root:not(.is-admin) .input, :root:not(.is-admin) .select, :root:not(.is-admin) .textarea { box-shadow: inset 0 2px 4px var(--well); }
+
+/* کارت‌ها و کادرها */
+:root:not(.is-admin) .card { box-shadow: var(--d3); }
+:root:not(.is-admin) .card--gold { box-shadow: 0 0 0 2px var(--gold-hl), var(--d3); }
+:root:not(.is-admin) .card__fav, :root:not(.is-admin) .card__share { box-shadow: inset 0 1px 0 #fff, 0 2px 0 rgba(0,0,0,.18), 0 8px 14px -6px rgba(0,0,0,.45); }
+:root:not(.is-admin) :is(.facts, .panel-card, .ticket, .vcard, .mapbox, .gallery, .mkt-kpis, .glance, .empty, .tool, .plan) { box-shadow: var(--d3); }
+:root:not(.is-admin) .why__col { background: var(--surface); box-shadow: var(--d3); }
+:root:not(.is-admin) .why__col--warn { background: var(--sus-bg); }
+.facts .i3 { width: 38px; height: 38px; margin: 0 0 6px; }
+.why__col h3 .i3 { margin: 0; }
+@media (max-width: 720px) {
+  :root:not(.is-admin) .dock { box-shadow: inset 0 1px 0 var(--lip), 0 3px 0 var(--edge), 0 18px 34px -14px rgba(0,0,0,.5); }
+}
+:root:not(.is-admin) { --v2-slab: #10261c; }
+:root:not(.is-admin)[data-theme="dark"] { --v2-slab: #0b1611; }
+:root[data-theme="dark"]:not(.is-admin) .top, :root[data-theme="dark"]:not(.is-admin) #top.is-scrolled { background: rgba(14,28,21,.9) !important; }
+:root:not(.is-admin) .dock a.is-on { color: var(--forest); background: color-mix(in srgb, var(--forest) 13%, transparent); }
