@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fa" dir="rtl" data-theme="dark" data-scene="maket">
+<html lang="fa" dir="rtl" data-theme="dark" data-scene="tehran">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -39,7 +39,7 @@
       var d = document.documentElement.getAttribute("data-theme") === "light" ? "day" : "night";
       var m = matchMedia("(max-width: 760px)").matches ? "-m" : "";
       var l = document.createElement("link");
-      l.rel = "preload"; l.as = "image"; l.type = "image/webp"; l.href = "/assets/img/hero/maket-" + d + m + ".webp";
+      l.rel = "preload"; l.as = "image"; l.type = "image/avif"; l.href = "/assets/img/hero/tehran-" + d + m + ".avif";
       document.head.appendChild(l);
     })();
   </script>
@@ -203,9 +203,9 @@
         </div>
 
         <div class="hero__dots" data-hero-dots hidden role="group" aria-label="تصویر بخش اول">
-          <button type="button" data-scene-to="maket" aria-label="تصویر ماکت شهر" aria-pressed="true"><i></i></button>
-          <button type="button" data-scene-to="tehran" aria-label="تصویر تهران و البرز" aria-pressed="false"><i></i></button>
+          <button type="button" data-scene-to="tehran" aria-label="تصویر تهران و البرز" aria-pressed="true"><i></i></button>
           <button type="button" data-scene-to="nama" aria-label="تصویر ساختمان مدرن" aria-pressed="false"><i></i></button>
+          <button type="button" data-scene-to="maket" aria-label="تصویر ماکت شهر" aria-pressed="false"><i></i></button>
           <button type="button" class="hero__pause" data-scene-pause aria-label="توقف تعویض خودکار تصویر" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="p1" d="M8 5v14M16 5v14"/><path class="p2" d="M8 5l11 7-11 7z"/></svg></button>
         </div>
         <div class="hero__hint" data-hero-hint><span>اسکرول کنید</span><i></i></div>

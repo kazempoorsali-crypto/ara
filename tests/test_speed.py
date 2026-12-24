@@ -73,9 +73,10 @@ check("نسخهٔ فایل از محتوای خودش است", A.Handler.file_ta
 css = (ROOT / "assets/site/css/account.css").read_bytes()
 m = A.min_css(css)
 check("CSS فشرده سالم است", m.count(b"{") == m.count(b"}") and b"/*" not in m and len(m) < len(css))
-for n, cap in (("maket-night", 80), ("maket-day", 80), ("maket-night-m", 50), ("maket-day-m", 50),
-               ("tehran-day", 230), ("tehran-night", 230), ("nama-day", 120), ("nama-night", 120)):
-    check(f"عکس بخش اول {n} سبک است", (ROOT / f"assets/img/hero/{n}.webp").stat().st_size < cap * 1024)
+for n, cap in (("tehran-day.avif", 100), ("tehran-night.avif", 100), ("tehran-day-m.avif", 60), ("tehran-night-m.avif", 60),
+               ("tehran-day.webp", 150), ("tehran-night.webp", 150), ("tehran-day-m.webp", 90), ("tehran-night-m.webp", 90),
+               ("maket-day.webp", 80), ("maket-night.webp", 80), ("nama-day.webp", 120), ("nama-night.webp", 120)):
+    check(f"عکس بخش اول {n} سبک است", (ROOT / f"assets/img/hero/{n}").stat().st_size < cap * 1024)
 
 # یک ساختار: نه انتخاب طراحی، نه لایهٔ موازی، نه دادهٔ ساختگی
 front = {p: p.read_text(encoding="utf-8-sig") for p in [*ROOT.glob("*.html"), *(ROOT / "assets/js").glob("*.js"), *(ROOT / "assets/css").glob("*.css"), *(ROOT / "assets/site").rglob("*.*")]}

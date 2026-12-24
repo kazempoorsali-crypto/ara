@@ -27,6 +27,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 
+mimetypes.add_type("image/avif", ".avif")
 mimetypes.add_type("image/webp", ".webp")   # پایتون‌های قدیمی‌تر WebP را نمی‌شناسند
 _WEBP = {}
 
