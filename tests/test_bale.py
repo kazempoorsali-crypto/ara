@@ -22,6 +22,7 @@ def ok(cond, msg):
 tmp = tempfile.mkdtemp()
 st = Store(Path(tmp) / "t.db")
 bill = Billing(st)
+st.set_setting("billing", {**(st.get_setting("billing") or {}), "free_mode": False})   # این آزمون‌ها حالت پولی را می‌سنجند
 bale = Bale(st, bill)
 bill.bale = bale
 calls = []
@@ -68,7 +69,7 @@ r = bill.send_otp(PHONE, local=False, channel="bale")
 ok(r["sent"] and calls[-1][0] == "sendMessage" and calls[-1][1]["chat_id"] == CHAT, "بار دوم کد مستقیم در بله ارسال می‌شود")
 
 # ---- بله‌پی
-st.set_setting("billing", {"monthly_price": 500000, "monthly_days": 30, "pay_methods": ["bale", "card"], "trial_enabled": False})
+st.set_setting("billing", {"free_mode": False, "monthly_price": 500000, "monthly_days": 30, "pay_methods": ["bale", "card"], "trial_enabled": False})
 ms = {m["id"]: m["ready"] for m in bill.methods_public()}
 ok(ms["bale"] and not ms["card"] and not ms["zarinpal"], "بله‌پی آماده؛ کارت‌به‌کارت (بی‌شماره کارت) و زرین‌پال «فعلاً فعال نیست»")
 try:

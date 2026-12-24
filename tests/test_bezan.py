@@ -56,9 +56,10 @@ def ok(cond, msg):
 
 st = Store(Path(tempfile.mkdtemp()) / "t.db")
 bill = Billing(st)
+st.set_setting("billing", {**(st.get_setting("billing") or {}), "free_mode": False})   # این آزمون‌ها حالت پولی را می‌سنجند
 PH = "09121234567"
 st.x("INSERT INTO users(phone, created) VALUES(?, 0)", (PH,))
-st.set_setting("billing", {"daily_price": 0, "monthly_price": 900000, "monthly_days": 30, "pay_methods": ["bale", "bezan"], "trial_enabled": False})
+st.set_setting("billing", {"free_mode": False, "daily_price": 0, "monthly_price": 900000, "monthly_days": 30, "pay_methods": ["bale", "bezan"], "trial_enabled": False})
 # بدون کلید API: با لینک پرداخت ثابت آماده است و کاربر کد پیگیری ثبت می‌کند
 ok({m["id"]: m["ready"] for m in bill.methods_public()}["bezan"], "بدون کلید API، با لینک پرداخت آماده است")
 r0 = bill.start(PH, "monthly", "http://x/api/pay/callback", local=False, method="bezan")

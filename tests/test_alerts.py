@@ -37,6 +37,7 @@ class FakeTG(FakeBale):
 
 st = Store(Path(tempfile.mkdtemp()) / "t.db")
 bill, bale, tg = Billing(st), FakeBale(), FakeTG()
+st.set_setting("billing", {**(st.get_setting("billing") or {}), "free_mode": False})   # این آزمون‌ها حالت پولی را می‌سنجند
 al = Alerts(st, bill, bale, tg)
 PH, FREE = "09121234567", "09120000000"
 now = int(time.time())

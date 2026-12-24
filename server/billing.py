@@ -18,6 +18,9 @@ import urllib.request
 
 ALERT_TRIAL_DAYS = 5   # روزهای رایگان «خبرم کن» از زمان ثبت‌نام
 DEFAULT_BILLING = {
+    # حالت استفاده (کلید «رایگان / پولی» در پنل): True = هر عضو، بدون پرداخت، به همهٔ امکانات (حتی بخش‌های VIP) می‌رسد؛
+    # False = فقط مشترکان. هیچ‌وقت خودکار پولی نمی‌شود؛ اشتراک‌های خریداری‌شده دست‌نخورده می‌مانند
+    "free_mode": True,
     "weekly_price": 98000, "monthly_price": 248000, "weekly_days": 7, "monthly_days": 30,
     # طرح‌های تازه؛ قیمت فقط از پنل (۰ = پنهان): گذرنامهٔ ۴۸ ساعته (قلاب اعتماد) و اشتراک حرفه‌ای مشاوران (VIP)
     "pass48_price": 0, "pass48_days": 2, "vip_price": 0, "vip_days": 30,
@@ -123,6 +126,9 @@ class Billing:
 
     def cfg(self):
         return {**DEFAULT_BILLING, **(self.store.get_setting("billing") or {})}
+
+    def free_mode(self) -> bool:
+        return bool(self.cfg().get("free_mode"))
 
     def sms_cfg(self):
         return {**DEFAULT_SMS, **(self.store.get_setting("sms") or {})}
@@ -267,7 +273,7 @@ class Billing:
         self.store.x("UPDATE users SET last_login=? WHERE phone=?", (now, phone))
         c = self.cfg()
         trial = 0
-        if new and c.get("trial_enabled") and int(c.get("trial_days") or 0) > 0:
+        if new and not c.get("free_mode") and c.get("trial_enabled") and int(c.get("trial_days") or 0) > 0:
             trial = int(c["trial_days"])
             self.store.x("UPDATE users SET sub_until=?, plan='trial' WHERE phone=?", (now + trial * 86400, phone))
         token = secrets.token_urlsafe(32)
@@ -293,7 +299,7 @@ class Billing:
         self.store.x("UPDATE users SET last_login=? WHERE phone=?", (now, phone))
         c = self.cfg()
         trial = 0
-        if new and c.get("trial_enabled") and int(c.get("trial_days") or 0) > 0:
+        if new and not c.get("free_mode") and c.get("trial_enabled") and int(c.get("trial_days") or 0) > 0:
             trial = int(c["trial_days"])
             self.store.x("UPDATE users SET sub_until=?, plan='trial' WHERE phone=?", (now + trial * 86400, phone))
         token = secrets.token_urlsafe(32)
@@ -318,12 +324,14 @@ class Billing:
         now = int(time.time())
         d = dict(r)
         if r["phone"] in self.owner_phones():   # مدیر: همهٔ بخش‌ها باز، مثل VIP بی‌پایان
-            return {"phone": r["phone"], "sub_until": now + 3650 * 86400, "plan": "vip", "owner": True, "active": True, "days_left": 3650,
+            return {"phone": r["phone"], "sub_until": now + 3650 * 86400, "plan": "vip", "owner": True, "active": True, "paid": True, "free": False, "vip": True, "days_left": 3650,
                     "trial": False, "first_name": d.get("first_name") or "", "last_name": d.get("last_name") or "",
                     "email": d.get("email") or "", "username": d.get("username") or "", "has_password": bool(d.get("pw_hash")),
                     "alert_trial_left": 0}
+        paid, free = (r["sub_until"] or 0) > now, self.free_mode()
         return {"phone": r["phone"], "sub_until": r["sub_until"] or 0, "plan": r["plan"],
-                "active": (r["sub_until"] or 0) > now, "days_left": max(0, -(-((r["sub_until"] or 0) - now) // 86400)),
+                # active: دسترسی کامل دارد؛ paid: اشتراک خودش اعتبار دارد؛ free: دسترسی فقط به‌خاطر حالت رایگان سایت است
+                "active": paid or free, "paid": paid, "free": free and not paid, "vip": free or (paid and r["plan"] == "vip"), "days_left": max(0, -(-((r["sub_until"] or 0) - now) // 86400)),
                 "trial": r["plan"] == "trial", "first_name": d.get("first_name") or "", "last_name": d.get("last_name") or "",
                 "email": d.get("email") or "", "username": d.get("username") or "", "has_password": bool(d.get("pw_hash")),
                 # «خبرم کن» برای ثبت‌نامی‌های تازه چند روز رایگان است (بقیهٔ امکانات همچنان ویژهٔ مشترکان)
@@ -355,6 +363,8 @@ class Billing:
                     pass
 
     def start(self, phone, plan_id, callback_url, local: bool = True, method: str | None = None) -> dict:
+        if self.free_mode():
+            raise ValueError("فعلاً همهٔ امکانات برای اعضا رایگان است و نیازی به پرداخت نیست")
         plan = next((p for p in self.plans() if p["id"] == plan_id), None)
         if not plan:
             raise ValueError("این طرح اشتراک فعال نیست")

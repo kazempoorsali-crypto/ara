@@ -62,6 +62,8 @@ def run_once(app, now=None) -> int:
             if u <= now:
                 s.x("INSERT OR IGNORE INTO tg_remind VALUES(?,?,?)", (r["phone"], "ended", u))
         s.set_setting("remind_v2_init", now)
+    if app.billing.free_mode():   # حالت رایگان: کسی لازم نیست تمدید کند
+        return 0
     sent = 0
     rows = s.q("SELECT phone, sub_until FROM users WHERE sub_until BETWEEN ? AND ?", (now - 86400, now + SOON_DAYS * 86400))
     owners = app.billing.owner_phones() if hasattr(app.billing, "owner_phones") else set()

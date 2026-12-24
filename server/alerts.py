@@ -86,7 +86,7 @@ class Alerts:
         if not b.ready():
             raise ValueError("ارسال هشدار در " + ("تلگرام" if ch == "telegram" else "بله") + " فعلاً در دسترس نیست")
         n = self.store.q("SELECT COUNT(*) n FROM alerts WHERE phone=? AND active=1", (phone,), one=True)["n"]
-        cap = 20 if (u or {}).get("plan") == "vip" else MAX_PER_USER   # مشاوران (VIP): فایلینگ خودکار چند منطقه
+        cap = 20 if (u or {}).get("vip") else MAX_PER_USER   # مشاوران (VIP): فایلینگ خودکار چند منطقه
         if n >= cap:
             raise ValueError(f"حداکثر {_fa(cap)} هشدار فعال می‌توانید داشته باشید؛ یکی را حذف کنید")
         clean = lambda k, m=80: str(data.get(k) or "").strip()[:m]
@@ -182,7 +182,7 @@ class Alerts:
             return
         # پیش از ارسال علامت زده می‌شود: حتی اگر پاسخ پیام‌رسان خالی یا خطا باشد، این پیام هرگز تکرار نمی‌شود
         self.store.x("INSERT OR REPLACE INTO alerts_trial_end VALUES(?,?)", (phone, int(time.time())))
-        b.send(chat, "⏳ دورهٔ رایگان ۵ روزهٔ «خبرم کن» تمام شد و ارسال هشدار فرصت‌های تازه متوقف شده است.\n"
+        b.send(chat, "⏳ دورهٔ رایگان «خبرم کن» تمام شد و ارسال هشدار فرصت‌های تازه متوقف شده است.\n"
                      "با فعال کردن اشتراک، هشدارهای شما دوباره و بدون نیاز به ثبت مجدد ارسال می‌شود:\nhttps://forsatmelk.ir/account.html?subscribe=1")
 
     @staticmethod

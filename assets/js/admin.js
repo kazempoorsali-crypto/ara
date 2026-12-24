@@ -19,6 +19,27 @@
       <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-au-on ${u.enabled ? "checked" : ""}> خودکار</label>
       <button type="button" class="btn" data-au-now>به‌روزرسانی الان</button></div>`;
   }
+  /* کلید «رایگان / پولی»: در داشبورد و بخش اشتراک؛ فقط با تأیید مدیر عوض می‌شود */
+  function modeBox() {
+    const free = !!S.billing.free_mode;
+    return `<div class="panel" style="margin-bottom:18px;border:2px solid ${free ? "#1f9d63" : "#d5a626"}" data-mode-box>
+      <h2>${free ? "🎁 سایت الان رایگان است" : "💳 سایت الان پولی است"}</h2>
+      <p class="hint">${free ? "هر کس عضو شود، بدون پرداخت به همهٔ امکانات می‌رسد. مهمان‌ها دعوت به عضویت رایگان می‌بینند و خرید اشتراک بسته است." : "امکانات کامل فقط برای مشترکان باز است و خرید اشتراک فعال است."}</p>
+      <div style="display:flex;flex-wrap:wrap;gap:10px" role="radiogroup" aria-label="حالت استفاده از سایت">
+        <button type="button" class="btn ${free ? "btn--hot" : "btn--line"}" role="radio" aria-checked="${free}" data-mode="free">رایگان برای همهٔ اعضا</button>
+        <button type="button" class="btn ${free ? "btn--line" : "btn--hot"}" role="radio" aria-checked="${!free}" data-mode="paid">پولی (با اشتراک)</button></div>
+      <p class="hint" style="margin-top:10px">این حالت خودکار عوض نمی‌شود؛ هر وقت خواستید همین‌جا تغییرش دهید.</p></div>`;
+  }
+  document.addEventListener("click", async (e) => {
+    const m = e.target.closest("[data-mode]");
+    if (!m) return;
+    const free = m.dataset.mode === "free";
+    if (free === !!S.billing.free_mode) return;
+    const warn = !free && !S.plans.length ? "\n\nتوجه: هنوز هیچ تعرفه‌ای تعیین نشده است؛ تا تعیین نکنید کسی نمی‌تواند بخرد." : "";
+    if (!confirm(free ? "سایت رایگان شود؟ همهٔ اعضا بدون پرداخت به همهٔ امکانات می‌رسند." : "سایت پولی شود؟ از همین لحظه فقط مشترکان به امکانات کامل دسترسی دارند." + warn)) return;
+    try { await api("admin/settings", { billing: { free_mode: free } }); S = await api("admin/state"); document.querySelectorAll("[data-mode-box]").forEach((b) => { b.outerHTML = modeBox(); }); toast(free ? "سایت رایگان شد" : "سایت پولی شد"); }
+    catch (err) { toast(err.message); }
+  });
   document.addEventListener("click", async (e) => {
     const now = e.target.closest("[data-au-now]"), on = e.target.closest("[data-au-on]");
     if (now) {
@@ -114,6 +135,7 @@
     if (S.billing.test_mode) missing.push("خاموش کردن «حالت آزمایشی پرداخت» (از اینترنت کار نمی‌کند، ولی پیش از انتشار خاموشش کنید)");
     main().innerHTML = `<h1>داشبورد</h1><p class="muted">نمای کلی سایت و موتور دریافت آگهی${S.version ? ` · نسخهٔ نصب‌شده: <bdi dir="ltr">v ${esc(S.version.replace("|", " — "))}</bdi>` : ""}</p>
       ${missing.length ? `<div class="note" style="margin-bottom:18px">برای شروع: ${missing.join("، ")} را در بخش «اشتراک، درگاه و پیامک» تنظیم کنید.</div>` : ""}
+      ${modeBox()}
       ${autoBox(S.autoupdate)}
       <div class="kpis">
         <div><b>${fa(st.total)}</b><span>آگهی فعال</span></div>
@@ -494,6 +516,7 @@
   function billing() {
     const b = S.billing, sm = S.sms;
     main().innerHTML = `<h1>اشتراک، درگاه و پیامک</h1><p class="muted">تا تعرفه و درگاه تنظیم نشود، دکمه خرید غیرفعال است. هیچ مبلغی از پیش تعیین نشده است.</p>
+      ${modeBox()}
       <form id="bf">
       <div class="panel"><h2>تعرفه اشتراک (تومان)</h2><div class="grid2">
         <label class="field"><span>اشتراک هفتگی</span><input class="input" name="weekly_price" type="number" min="0" value="${b.weekly_price || ""}" placeholder="مثلاً ۲۰۰۰۰۰"></label>

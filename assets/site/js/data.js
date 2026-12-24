@@ -362,7 +362,7 @@ document.addEventListener("click", function (e) {
   e.preventDefault();
   var mb = document.getElementById("menuClose"); if (mb && document.body.classList.contains("menu-open")) mb.click();
   if (a.hasAttribute("data-fm-sub")) {
-    if (FM.api && FM.api.me) FM.account.subscribe(); else FM.account.login(function () { FM.account.subscribe(); });
+    if ((FM.api && FM.api.me) || (window.FMFree && FMFree())) FM.account.subscribe(); else FM.account.login(function () { FM.account.subscribe(); });
   } else if (FM.api && FM.api.me) location.href = "/account.html";
   else FM.account.login();
 });

@@ -146,6 +146,8 @@ class Assistant:
         return b if b.startswith("https://") else "https://forsatmelk.ir"
 
     def send(self, chat, text, kb=None):
+        if self.billing.free_mode():   # حالت رایگان سایت: بخش‌های ویژه برای هر عضو باز است
+            text = text.replace("ویژهٔ مشترکان", "ویژهٔ اعضاست و عضویت فعلاً رایگان").replace("(ویژهٔ اعضاست و عضویت فعلاً رایگان)", "(ویژهٔ اعضا، فعلاً رایگان)")
         return self.bot.send(chat, text, parse_mode="HTML", disable_web_page_preview=True,
                              reply_markup=kb if kb is not None else MENU)
 
@@ -176,6 +178,9 @@ class Assistant:
         return len(hits) > 25
 
     def sub_kb(self, extra=None):
+        if self.billing.free_mode():
+            return {"inline_keyboard": (extra or []) + [[{"text": "🎁 عضویت رایگان در سایت", "url": self.base() + "/account.html?register=1"}],
+                                                        [{"text": "🔗 عضو هستم؛ اتصال حساب به ربات", "callback_data": "link"}]]}
         return {"inline_keyboard": (extra or []) + [[{"text": "💎 فعال‌سازی اشتراک در سایت", "url": self.base() + "/account.html?subscribe=1"}]]}
 
     def contact_kb(self):
@@ -302,6 +307,11 @@ class Assistant:
         if not u:
             return self.send(chat, f"شمارهٔ {fa(masked)} وصل است، ولی هنوز با آن در سایت ثبت‌نام نکرده‌اید.",
                              kb={"inline_keyboard": [[{"text": "ثبت‌نام در سایت", "url": self.base() + "/account.html"}]]})
+        if u.get("free"):
+            return self.send(chat, (f"👤 <b>حساب من</b>\nشماره: {fa(masked)}\n🎁 دسترسی کامل و رایگان\n\n"
+                                    "فعلاً همهٔ امکانات برای اعضا رایگان است: شکارهای طلایی، رادار کاهش قیمت، جزئیات کامل آگهی‌ها و هشدار محله."),
+                             kb={"inline_keyboard": [[{"text": "حساب در سایت", "url": self.base() + "/account.html"}],
+                                                     [{"text": "📨 تیکت‌های من", "callback_data": "tk_list"}]]})
         if u["active"]:
             from seo import jdate
             plan = {"weekly": "هفتگی", "monthly": "ماهانه", "trial": "آزمایشی", "pass48": "۴۸ ساعته", "vip": "حرفه‌ای (VIP)"}.get(u["plan"], u["plan"] or "")
@@ -708,6 +718,12 @@ class Assistant:
     def plans(self, chat):
         ps = self.billing.plans()
         u, phone = self.user_of(chat)
+        if self.billing.free_mode():
+            joined = bool(u)
+            return self.send(chat, ("🎁 <b>فعلاً همه‌چیز رایگان است</b>\nبرای استفاده از همهٔ امکانات سایت و ربات فقط عضویت لازم است و هیچ پرداختی ندارد.\n\n"
+                                    + ("✅ شما عضو هستید و همهٔ امکانات برایتان باز است." if joined else
+                                       "با شمارهٔ موبایل در سایت ثبت‌نام کنید و بعد حسابتان را به ربات وصل کنید.")),
+                             kb=None if joined else self.sub_kb())
         lines = ["💎 <b>اشتراک فرصت ملک</b>"]
         if u and u["active"]:
             lines.append(f"✅ اشتراک شما فعال است ({fa(u['days_left'])} روز مانده). برای تمدید، طرح دلخواه را در سایت انتخاب کنید.")
@@ -728,6 +744,8 @@ class Assistant:
             return self.ask_contact(chat, then="alert")
         from alerts import allowed
         if not allowed(u):
+            if self.billing.free_mode():   # شماره وصل است ولی هنوز در سایت عضو نشده
+                return self.send(chat, "🔔 هشدار فوری فرصت‌های تازهٔ محله برای همهٔ اعضا رایگان است؛ اول با همین شماره در سایت عضو شوید.", kb=self.sub_kb())
             return self.send(chat, "🔔 هشدار فوری فرصت‌های تازهٔ محله ویژهٔ مشترکان است (برای ثبت‌نامی‌های تازه ۵ روز رایگان).", kb=self.sub_kb())
         al = self.app.alerts
         city, dist = self.pref(chat)

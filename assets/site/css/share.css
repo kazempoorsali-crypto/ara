@@ -139,3 +139,16 @@ a.psheet__opt { color: inherit; text-decoration: none; }
   .pst__view { position: static; max-height: 46vh; }
   .pst__fs { grid-template-columns: 1fr; }
 }
+
+/* نوار دعوت به عضویت رایگان (فقط مهمان، فقط در حالت رایگان سایت) */
+.freebar { position: fixed; z-index: 850; right: 1.2rem; bottom: 1.2rem; width: min(350px, calc(100vw - 112px)); padding: .9rem 1rem 1rem; border-radius: 18px;
+  background: #10241d; color: #f6f3ea; border: 1px solid rgba(213, 166, 38, .55); box-shadow: 0 20px 50px -18px rgba(0, 0, 0, .7); display: grid; gap: .45rem;
+  font-size: .86rem; line-height: 1.8; transform: translateY(24px); opacity: 0; transition: transform .45s ease, opacity .35s; }
+.freebar.is-on { transform: none; opacity: 1; }
+.freebar b { font-size: .98rem; padding-left: 2rem; }
+.freebar__go { justify-self: start; background: linear-gradient(135deg, #f0d488, #d5a626); color: #1c1508; font-weight: 800; text-decoration: none; border-radius: 999px; padding: .5rem 1.3rem; min-height: 44px; display: inline-flex; align-items: center; }
+.freebar__x { position: absolute; left: .3rem; top: .3rem; width: 44px; height: 44px; background: none; border: 0; color: inherit; font-size: 1.4rem; cursor: pointer; opacity: .75; }
+.is-sub .freebar, .is-locked .freebar { display: none; }
+@media (max-width: 760px) { .freebar { right: 12px; bottom: 12px; padding: .7rem .8rem .8rem; font-size: .8rem; line-height: 1.7; } .freebar b { font-size: .88rem; }
+  body:has(.mobile-cta) .freebar { bottom: calc(84px + env(safe-area-inset-bottom)); } }
+@media (prefers-reduced-motion: reduce) { .freebar { transition: none; } }

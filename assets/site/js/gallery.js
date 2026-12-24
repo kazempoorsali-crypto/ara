@@ -284,7 +284,7 @@
     var n = +(freePreview()) || 0;
     box.hidden = false;
     box.innerHTML = '<b>🔒 چرا متراژ و قیمت برخی کارت‌ها به صورت «محدوده» نوشته شده است؟</b>' +
-      "<p>سیستم فرصت ملک قیمت و متراژ دقیق تمام آگهی‌ها را دارد؛ اما برای حفظ انحصار شکارها برای مشترکین، در کارت‌های قفل‌شده اعداد به صورت بازه نمایش داده می‌شوند." +
+      FW("<p>سیستم فرصت ملک قیمت و متراژ دقیق تمام آگهی‌ها را دارد؛ اما برای حفظ انحصار شکارها برای مشترکین، در کارت‌های قفل‌شده اعداد به صورت بازه نمایش داده می‌شوند.") +
       (n > 0 ? " (" + FM.fa(n) + " کارت اول به عنوان نمونه کاملاً باز " + (n > 1 ? "هستند" : "است") + ".)" : "") + "</p>";
   }
   function freePreview() { return (window.FM_BOOT && FM_BOOT.free_preview != null) ? FM_BOOT.free_preview : (FM.api && FM.api.config && FM.api.config.free_preview) || 0; }
@@ -379,7 +379,7 @@
       '<span class="ncard__meta"><small>' + E(p.loc) + "</small>" +
       '<small class="st-text" data-status="' + p.status + '">' + E(p.diffText || p.tag) + "</small></span>" +
       (p.locked
-        ? '<span class="ncard__lockline">🔒 قیمت و متراژ دقیق: مخفی (بازگشایی با اشتراک)</span>' +
+        ? FW('<span class="ncard__lockline">🔒 قیمت و متراژ دقیق: مخفی (بازگشایی با اشتراک)</span>') +
           (p.raw && p.raw.pp_lo ? '<span class="ncard__price is-range">حدود ' + E(FM.moneyRange(p.raw.pp_lo, p.raw.pp_hi)) + "</span>" : "")
         : '<span class="ncard__price">' + E(p.priceText) + "</span>") + FM.whyLine(p) +
       FM.savingLine(p) + "</span>";
@@ -432,8 +432,8 @@
     box.className = "lockteaser";
     box.innerHTML = '<div class="lockteaser__ghosts" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
       '<div class="lockteaser__body"><span class="lockteaser__ico">🔒</span><b>' + FM.fa(n) + " فرصت دیگر" + (where ? " در " + E(where) : "") + " قفل است</b>" +
-      "<small>با اشتراک همهٔ نتیجه‌ها، قیمت منصفانه، درصد دقیق زیر بازار، سود تخمینی و پیوند آگهی اصلی باز می‌شود.</small>" +
-      '<button type="button" class="btn btn--gold" data-fm-sub>دیدن همه با اشتراک</button></div>';
+      FW("<small>با اشتراک همهٔ نتیجه‌ها، قیمت منصفانه، درصد دقیق زیر بازار، سود تخمینی و پیوند آگهی اصلی باز می‌شود.</small>") +
+      '<button type="button" class="btn btn--gold" data-fm-sub>' + FW("دیدن همه با اشتراک") + "</button></div>";
     return box;
   }
 
@@ -446,7 +446,7 @@
     renderTrust();
     if (limited) {
       statusEl.innerHTML = items.length
-        ? "بهترین‌های <b>" + E(FM.regionLabel(FM.region) || "همهٔ مناطق") + "</b> با این فیلترها" + (current.total > items.length ? "؛ " + FM.fa(current.total) + " آگهی پیدا شد" : "") + (current.locked ? " — بقیه با اشتراک در جست‌وجوی کامل" : "")
+        ? "بهترین‌های <b>" + E(FM.regionLabel(FM.region) || "همهٔ مناطق") + "</b> با این فیلترها" + (current.total > items.length ? "؛ " + FM.fa(current.total) + " آگهی پیدا شد" : "") + (current.locked ? FW(" — بقیه با اشتراک در جست‌وجوی کامل") : "")
         : "با این فیلترها آگهی سنجیده‌شده‌ای پیدا نشد؛ فیلترها را کمتر کنید.";
     } else {
       statusEl.innerHTML = items.length ? "بهترین فرصت‌های امروز بر پایهٔ امتیاز فرصت" : "هنوز آگهی سنجیده‌شده‌ای نداریم.";
@@ -538,7 +538,7 @@
       var d = dropBits(p);
       if (!sub && n++ >= HUNT_FREE) {
         return '<div class="hcard is-locked">' + d.chip + '<img src="' + E(FM.thumb(p.img)) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src=FM.NOIMG">' +
-          '<span class="hcard__lock"><i>🔒</i><b>کاهش قیمت قفل‌شده</b><button type="button" class="btn btn--gold" data-fm-sub>باز کردن با اشتراک</button></span>' +
+          '<span class="hcard__lock"><i>🔒</i><b>کاهش قیمت قفل‌شده</b><button type="button" class="btn btn--gold" data-fm-sub>' + FW("باز کردن با اشتراک") + "</button></span>" +
           "<figcaption><b>" + (d.when ? d.when.replace(/<[^>]+>/g, "") : E(p.diffText || "")) + "</b><small>" + (p.area ? FM.fa(p.area) + " متر" : "") + "</small></figcaption></div>";
       }
       return '<a class="hcard" href="' + FM.propUrl(p.id) + '">' + FM.badge(p, "hcard__badge") + d.chip + FM.cardActs(p) + '<img src="' + E(FM.thumb(p.img)) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.src=FM.NOIMG"><figcaption><b>' + E(p.title) + "</b><small>" +

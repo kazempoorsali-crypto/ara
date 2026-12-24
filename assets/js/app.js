@@ -44,7 +44,7 @@ const App = (() => {
   }
   function updateAccount() {
     const me = DataLayer.me;
-    $("#accountLabel").textContent = me ? (me.owner ? "دسترسی کامل مدیر" : me.active ? `اشتراک فعال، ${fa(me.days_left)} روز` : "حساب من") : "ورود و اشتراک";
+    $("#accountLabel").textContent = me ? (me.owner ? "دسترسی کامل مدیر" : me.free ? "حساب من" : me.active ? `اشتراک فعال، ${fa(me.days_left)} روز` : "حساب من") : FW("ورود و اشتراک");
   }
   const active = () => !!(DataLayer.me && DataLayer.me.active);
 
@@ -55,7 +55,7 @@ const App = (() => {
     if ($("#acctMenu")) { closeAcctMenu(); return; }
     const m = document.createElement("div");
     m.id = "acctMenu"; m.className = "amenu"; m.setAttribute("role", "menu");
-    m.innerHTML = `<div class="amenu__head"><b dir="ltr">${esc(me.phone || "")}</b><span class="${me.active ? "ok-text" : ""}">${me.owner ? "دسترسی کامل و دائمی (مدیر)" : me.active ? `${me.trial ? "دورهٔ رایگان" : "اشتراک فعال"}، ${fa(me.days_left)} روز باقی‌مانده` : "بدون اشتراک فعال"}</span></div>
+    m.innerHTML = `<div class="amenu__head"><b dir="ltr">${esc(me.phone || "")}</b><span class="${me.active ? "ok-text" : ""}">${me.owner ? "دسترسی کامل و دائمی (مدیر)" : me.free ? "دسترسی کامل و رایگان" : me.active ? `${me.trial ? "دورهٔ رایگان" : "اشتراک فعال"}، ${fa(me.days_left)} روز باقی‌مانده` : "بدون اشتراک فعال"}</span></div>
       ${me.active ? "" : `<button type="button" class="amenu__sub" role="menuitem" data-a="sub">${icon("spark")}<span><b>فعال‌سازی اشتراک</b><small>هفتگی یا ماهانه، با بله‌پی یا بزن به کارت</small></span></button>`}
       <a role="menuitem" href="#/account">${icon("user")} حساب من</a>
       <a role="menuitem" href="#/support">${icon("chat")} پشتیبانی و تیکت‌ها</a>
@@ -78,6 +78,10 @@ const App = (() => {
   }
   /* خرید اشتراک در یک پنجره: انتخاب طرح (هفتگی/ماهانه) و سپس پرداخت با بله‌پی یا بزن به کارت */
   function subscribeDialog(planId) {
+    if (FMFree()) {   // حالت رایگان: به‌جای خرید، عضویت
+      if (!DataLayer.me) loginDialog(null, "register"); else toast("شما عضو هستید و همهٔ امکانات رایگان برایتان باز است");
+      return;
+    }
     if (!DataLayer.me) { loginDialog(() => subscribeDialog(planId)); return; }
     const plans = cfg.plans || [];
     if (!plans.length) { toast("تعرفهٔ اشتراک هنوز تعیین نشده است"); return; }
@@ -394,7 +398,7 @@ const App = (() => {
       </div>
     </section>
     ${plansSection()}
-    <section class="section section--sunk"><div class="wrap faq-wrap"><div class="sec-head"><div><span class="kicker">پرسش‌ها و پاسخ‌ها</span><h2>پیش از اشتراک بدانید</h2></div><a class="btn btn--line" href="#/faq">همهٔ پرسش‌ها</a></div>${faqHTML(5)}</div></section>`;
+    <section class="section section--sunk"><div class="wrap faq-wrap"><div class="sec-head"><div><span class="kicker">پرسش‌ها و پاسخ‌ها</span><h2>${FW("پیش از اشتراک بدانید")}</h2></div><a class="btn btn--line" href="#/faq">همهٔ پرسش‌ها</a></div>${faqHTML(5)}</div></section>`;
 
     $("#heroDeals").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; deal = b.dataset.d; $$("#heroDeals button").forEach((x) => x.classList.toggle("is-on", x === b)); });
     $("#heroQ").addEventListener("input", (e) => {
@@ -1132,7 +1136,7 @@ const App = (() => {
           <span class="kicker">روش کار</span>
           <h2>قیمت منصفانه را از داده می‌سازیم، نه از حدس.</h2>
           <p>هیچ انسانی آگهی‌ها را دستی امتیاز نمی‌دهد. همه مراحل خودکار و با قاعده‌های ثابت انجام می‌شود و برای هر آگهی دلیل امتیازش را نشان می‌دهیم.</p>
-          <div class="broker__cta"><a class="btn btn--hot btn--lg" href="#/method">جزئیات روش ارزش‌گذاری</a><a class="btn btn--line btn--lg" href="#/account">خرید اشتراک</a></div>
+          <div class="broker__cta"><a class="btn btn--hot btn--lg" href="#/method">جزئیات روش ارزش‌گذاری</a><a class="btn btn--line btn--lg" href="#/account">${FW("خرید اشتراک")}</a></div>
         </div>
         <ol class="steps">
           <li><div><b>گردآوری پیوسته</b><span>آگهی‌های ملک ${fa(CITIES.length)} شهر به‌تدریج و شبانه‌روزی دریافت و تغییر قیمت‌ها ثبت می‌شود.</span></div></li>
@@ -1144,7 +1148,11 @@ const App = (() => {
     </section>`;
   }
 
+  window.FMJoin = () => (DataLayer.me ? subscribeDialog() : loginDialog(null, "register"));
   function plansSection() {
+    if (FMFree()) return `<section class="section" id="plans"><div class="wrap"><div class="sec-head"><div><span class="kicker">عضویت</span><h2>🎁 فعلاً همه‌چیز رایگان است</h2>
+      <p>با شمارهٔ موبایل عضو شوید تا همهٔ نتیجه‌ها، قیمت و متراژ دقیق، آگهی‌های مشکوک همراه با دلیل و پیوند مستقیم هر آگهی اصلی برایتان باز شود. هیچ پرداختی لازم نیست.</p></div>
+      ${DataLayer.me ? "" : `<a class="btn btn--hot btn--lg" href="/account.html?register=1" data-free-join>عضویت رایگان</a>`}</div></div></section>`;
     const plans = cfg.plans || [];
     const free = cfg.free_results || 10;
     return `<section class="section" id="plans">
@@ -1337,13 +1345,14 @@ const App = (() => {
       ["اگر دلال‌ها در یک محله آگهی گران بگذارند، قیمت محله بالا نمی‌رود؟", `نه به‌سادگی. آگهی‌های یک فروشنده (همان شمارهٔ تماس یا همان متن الگو با عددهای متفاوت) در هر محله روی هم فقط یک رأی دارند، آگهی‌های هم‌فروشندهٔ یک آگهی در قیمت محلهٔ خودش حساب نمی‌شوند، و افزایش قیمت پس از درج نادیده گرفته می‌شود. پس ده‌ها آگهی گران از چند دلال، میانهٔ وزنی محله را جابه‌جا نمی‌کند و آگهی‌های واقعی به اشتباه «فرصت» نمی‌شوند.`],
       ["کدام آگهی «فرصت» است؟", `آگهی‌ای که دست‌کم ${pct(th.opp || 0.15)} فاصله با برآورد بازار محلهٔ خودش باشد و این فاصله بیرون از پراکندگی عادی قیمت‌های همان محله باشد. «فرصت طلایی» دست‌کم ${pct(th.gold || 0.22)} فاصله دارد. در محله‌ای که قیمت‌ها خیلی پراکنده‌اند، همان فاصله ممکن است «منصفانه» حساب شود.`],
       ["امتیاز ۰ تا ۱۰۰ یعنی چه؟", "رتبهٔ آگهی در محلهٔ خودش: بهترین فرصت هر محله نزدیک ۱۰۰، آگهی هم‌قیمت محله ۵۰ و آگهی‌ای که فرصت نیست حداکثر ۶۴. امتیاز ۱۰۰ یعنی بهترین فرصت همین محله، نه اطمینان کامل؛ میزان اطمینان و تعداد مقایسه‌ها کنار هر حکم آمده است."],
-      ["چرا بعضی آگهی‌ها «مشکوک»اند؟", `آگهی‌ای که بیش از ${pct(th.sus || 0.4)} ارزان‌تر از محلهٔ خودش باشد، یا خیلی ارزان باشد و در متنش آمده باشد عکس‌ها مال این ملک نیست یا چند قیمت داده باشد، یا متن مشکوک داشته باشد (مثل بیعانه پیش از بازدید). این آگهی‌ها امتیاز نمی‌گیرند، در محاسبهٔ قیمت محله نمی‌آیند و فقط برای مشترکان، همراه با دلیل، نشان داده می‌شوند.`],
+      ["چرا بعضی آگهی‌ها «مشکوک»اند؟", `آگهی‌ای که بیش از ${pct(th.sus || 0.4)} ارزان‌تر از محلهٔ خودش باشد، یا خیلی ارزان باشد و در متنش آمده باشد عکس‌ها مال این ملک نیست یا چند قیمت داده باشد، یا متن مشکوک داشته باشد (مثل بیعانه پیش از بازدید). این آگهی‌ها امتیاز نمی‌گیرند، در محاسبهٔ قیمت محله نمی‌آیند و ${FW("فقط برای مشترکان")}، همراه با دلیل، نشان داده می‌شوند.`],
       ["آگهی‌های قدیمی چطور حساب می‌شوند؟", `قیمت هر آگهی قیمت روز درج آن است. آگهی‌های قدیمی‌تر از ${fa(th.max_age_days || 90)} روز در قیمت محله نمی‌آیند، آگهی‌های تازه‌تر وزن بیشتری دارند و قیمت آگهی‌های قدیمی‌تر با روند ماهانهٔ بازار، که از خود آگهی‌ها برآورد می‌شود، به نرخ امروز آورده می‌شود. زمان درج هر آگهی روی کارت آن آمده است.`],
       ["شهری و روستایی را چطور تشخیص می‌دهید؟", "از نام محله و متن آگهی: اشاره به روستا، دهستان، ییلاق یا خارج از محدودهٔ شهر، آگهی را «روستایی» می‌کند. این تشخیص خودکار است و ممکن است گاهی اشتباه کند."],
       ["داده‌ها از کجاست و چقدر تازه است؟", `از آگهی‌های عمومی سایت‌های آگهی در ${fa(CITIES.length)} شهر از استان‌های ${PROVINCES.map((p) => p.name).join("، ")} که به‌تدریج و شبانه‌روزی خوانده می‌شوند؛ استان‌های دیگر هم یکی‌یکی اضافه می‌شوند. ${name} مستقل است و وابسته به هیچ سایت آگهی نیست.${cfg.updated ? " آخرین به‌روزرسانی: " + UI.ago(cfg.updated) + "." : ""}`],
       ["چطور ملک ارزان یا زیر قیمت بازار پیدا کنم؟", `ملک ارزان یعنی ارزان‌تر از ملک‌های مشابه همان محله، نه فقط قیمت کل پایین. شهر را انتخاب کنید، «فقط فرصت‌ها» را بزنید و بر اساس «بهترین فرصت» یا «بیشترین کاهش قیمت» مرتب کنید؛ آگهی‌های بیش از حد ارزان «مشکوک» علامت می‌خورند. <a href="/rahnama/melk-arzan">راهنمای پیدا کردن ملک زیر قیمت بازار</a>`],
       ["آیا این قیمت کارشناسی است؟", `نه. قیمت‌های آگهی‌ها قیمت پیشنهادی فروشنده‌اند، نه قیمت معامله‌شده؛ «فرصت» یعنی ارزان‌تر از آگهی‌های مشابه همان محله. ${name} مشاور املاک نیست و خانه‌ها را ندیده است؛ پیش از هر معامله ملک را ببینید و سند، پایان‌کار و بدهی را استعلام کنید.`],
-      ["اشتراک چه چیزی را باز می‌کند و چطور پرداخت کنم؟", `بدون اشتراک ${fa(cfg.free_results || 10)} نتیجهٔ اول هر جست‌وجو را می‌بینید. اشتراک همهٔ نتیجه‌ها، آگهی‌های مشکوک با دلیل و پیوند مستقیم آگهی اصلی را باز می‌کند. ورود با کد پیامکی است، اشتراک بلافاصله پس از پرداخت فعال می‌شود و تمدید خودکار ندارد.`],
+      FMFree() ? ["آیا استفاده از سایت رایگان است؟", `بله، فعلاً همهٔ امکانات برای اعضا رایگان است. بدون عضویت ${fa(cfg.free_results || 10)} نتیجهٔ اول هر جست‌وجو را می‌بینید؛ با ثبت‌نام با شمارهٔ موبایل، همهٔ نتیجه‌ها، قیمت دقیق، آگهی‌های مشکوک با دلیل و پیوند مستقیم آگهی اصلی باز می‌شود.`]
+        : ["اشتراک چه چیزی را باز می‌کند و چطور پرداخت کنم؟", `بدون اشتراک ${fa(cfg.free_results || 10)} نتیجهٔ اول هر جست‌وجو را می‌بینید. اشتراک همهٔ نتیجه‌ها، آگهی‌های مشکوک با دلیل و پیوند مستقیم آگهی اصلی را باز می‌کند. ورود با کد پیامکی است، اشتراک بلافاصله پس از پرداخت فعال می‌شود و تمدید خودکار ندارد.`],
     ];
   }
   function faqHTML(n) {
@@ -1465,7 +1474,7 @@ const App = (() => {
       <div class="auth__seg" role="tablist"><button type="button" role="tab" data-tab="login">ورود</button><button type="button" role="tab" data-tab="register">ثبت‌نام</button></div>
       <div class="auth__body" id="authBody"></div></div>`);
     $("#dlg").classList.add("dlg--auth");
-    const done = (u, msg) => { $("#dlg").close(); updateAccount(); toast(msg || (u.trial_started ? `خوش آمدید؛ همهٔ امکانات تا ${fa(u.trial_started)} روز برایتان رایگان باز است` : "وارد شدید")); if (after) after(); else route(); };
+    const done = (u, msg) => { $("#dlg").close(); updateAccount(); toast(msg || (FMFree() ? "خوش آمدید؛ همهٔ امکانات رایگان برایتان باز است" : u.trial_started ? `خوش آمدید؛ همهٔ امکانات تا ${fa(u.trial_started)} روز برایتان رایگان باز است` : "وارد شدید")); if (after) after(); else route(); };
     const body = $("#authBody");
     const sub = (t) => { $("#authSub").textContent = t; };
     const seg = (t) => { $(".auth__seg").hidden = !["login", "register"].includes(t); $$(".auth__seg button").forEach((b) => { b.classList.toggle("is-on", b.dataset.tab === t); b.setAttribute("aria-selected", b.dataset.tab === t); }); };
@@ -1491,7 +1500,7 @@ const App = (() => {
         setTimeout(() => $("#liPhone")?.focus(), 30);
       } else if (t === "register" || t === "reset") {
         const reg = t === "register";
-        sub(reg ? `شماره موبایل نام کاربری شماست${cfg.trial_days ? `؛ ${fa(cfg.trial_days)} روز استفادهٔ رایگان` : ""}` : "کد بازیابی با بله یا پیامک می‌آید");
+        sub(reg ? `شماره موبایل نام کاربری شماست${FMFree() ? "؛ عضویت و همهٔ امکانات رایگان است" : cfg.trial_days ? `؛ ${fa(cfg.trial_days)} روز استفادهٔ رایگان` : ""}` : "کد بازیابی با بله یا پیامک می‌آید");
         body.innerHTML = `<form class="auth__form" id="pwForm" novalidate>${reg ? "" : `<a href="#" class="auth__back" data-go="login">${icon("arrow")} بازگشت به ورود</a>`}
           ${phoneField("fPhone")}${pwField("fPw", reg ? "رمز عبور" : "رمز تازه", "new-password")}${pwField("fPw2", "تکرار رمز", "new-password")}${rulesRow()}
           <p class="auth__err" id="fErr" role="alert"></p>
@@ -1648,11 +1657,11 @@ const App = (() => {
     view().innerHTML = `<section class="section--tight"><div class="wrap">
       ${params.pending ? `<div class="note-ok" id="payPending" aria-live="polite">واریز شما در حال تطبیق خودکار است؛ معمولاً چند ثانیه تا چند دقیقه طول می‌کشد و همین صفحه خودش به‌روز می‌شود. اگر هنوز کارت‌به‌کارت نکرده‌اید، به صفحهٔ پرداخت برگردید و <b>دقیقاً همان مبلغ یکتا</b> را واریز کنید.</div>` : ""}
       ${params.paid ? `<div class="note-ok">پرداخت موفق بود و اشتراک شما فعال شد.</div>` : params.failed ? `<div class="note-bad">پرداخت تکمیل نشد. اگر مبلغی کسر شده باشد، طبق قوانین درگاه ظرف ۷۲ ساعت بازمی‌گردد.</div>` : ""}
-      <div class="sec-head"><div><span class="kicker">حساب من</span><h2>${me ? "اشتراک و حساب کاربری" : "ورود و اشتراک"}</h2></div></div>
+      <div class="sec-head"><div><span class="kicker">حساب من</span><h2>${me ? "اشتراک و حساب کاربری" : FW("ورود و اشتراک")}</h2></div></div>
       ${me ? `<div class="account">
           <div><span class="muted small">شماره موبایل</span><b dir="ltr">${esc(me.phone)}</b></div>
-          <div><span class="muted small">وضعیت اشتراک</span><b class="${me.active ? "ok-text" : ""}">${me.owner ? "دسترسی کامل و دائمی (مدیر)" : me.active ? `${me.trial ? "دورهٔ رایگان" : "فعال"}، ${fa(me.days_left)} روز باقی‌مانده` : "بدون اشتراک فعال"}</b></div>
-          ${me.active ? `<div><span class="muted small">پایان اشتراک</span><b>${new Date(me.sub_until * 1000).toLocaleDateString("fa-IR", { dateStyle: "long" })}</b></div>` : ""}
+          <div><span class="muted small">وضعیت اشتراک</span><b class="${me.active ? "ok-text" : ""}">${me.owner ? "دسترسی کامل و دائمی (مدیر)" : me.free ? "دسترسی کامل و رایگان" : me.active ? `${me.trial ? "دورهٔ رایگان" : "فعال"}، ${fa(me.days_left)} روز باقی‌مانده` : "بدون اشتراک فعال"}</b></div>
+          ${me.active && !me.free ? `<div><span class="muted small">پایان اشتراک</span><b>${new Date(me.sub_until * 1000).toLocaleDateString("fa-IR", { dateStyle: "long" })}</b></div>` : ""}
           ${me.active ? "" : `<button class="btn btn--hot" id="subBtn">فعال‌سازی اشتراک</button>`}
           <a class="btn btn--line" href="#/support">پشتیبانی و تیکت‌ها</a>
           <button class="btn btn--line" id="logoutBtn">خروج</button>
@@ -1720,7 +1729,7 @@ const App = (() => {
     box.innerHTML = `<div class="analysis__head"><span class="kicker">نمونهٔ تحلیل، از دادهٔ همین امروز</span><b>${esc(UI.tt(l.title))}</b><small>${esc([l.city_name || UI.cityOf(l.city_key)?.name, l.district].filter(Boolean).join("، "))}</small></div>
       <div class="analysis__rows">
         <div><span>قیمت پیشنهادی</span><b>${ask ? money(ask) + " تومان" : "—"}</b></div>
-        <div><span>ارزش تخمینی بازار</span><b>${fair ? money(fair) + " تومان" : `<em class="blur">۰۰ میلیارد</em> <small>با اشتراک</small>`}</b></div>
+        <div><span>ارزش تخمینی بازار</span><b>${fair ? money(fair) + " تومان" : `<em class="blur">۰۰ میلیارد</em> <small>${FW("با اشتراک")}</small>`}</b></div>
         <div><span>نتیجه</span><b>${UI.labelPill(v)} <small class="analysis__gap">${UI.gapText(v)}</small></b></div>
       </div>
       <div class="analysis__score"><svg viewBox="0 0 200 116" aria-hidden="true"><defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#bf3a2b"/><stop offset=".35" stop-color="#c97a1f"/><stop offset=".55" stop-color="#b9b29a"/><stop offset=".8" stop-color="#3ccf8e"/><stop offset="1" stop-color="#d4b46a"/></linearGradient></defs>
@@ -1994,7 +2003,7 @@ const App = (() => {
           <button type="button" class="chip ${F.opp ? "is-on" : ""}" id="oppChip" aria-pressed="${!!F.opp}">${icon("spark", 'width="14"')} فقط فرصت‌ها</button>
           <button type="button" class="chip ${!F.opp ? "is-on" : ""}" id="allAdsChip" aria-pressed="${!F.opp}">${icon("list", 'width="14"')} همه آگهی‌ها</button>
         </div>
-        <button type="button" class="chip ${F.drop ? "is-on" : ""}" id="dropChip">📉 فروشندهٔ پول‌لازم (کاهش قیمت)</button><button type="button" class="chip ${F.owner ? "is-on" : ""}" id="ownerChip" title="بدون آگهی‌های دفاتر و مشاوران املاک؛ ویژهٔ مشترکان">👤 فقط آگهی‌های شخصی</button><button type="button" class="chip chip--sus ${F.sus ? "is-on" : ""}" id="susChip" title="فقط برای مشترکان، همراه با دلیل مشکوک بودن">${icon("lock", 'width="14"')} آگهی‌های مشکوک</button>`;
+        <button type="button" class="chip ${F.drop ? "is-on" : ""}" id="dropChip">📉 فروشندهٔ پول‌لازم (کاهش قیمت)</button><button type="button" class="chip ${F.owner ? "is-on" : ""}" id="ownerChip" title="بدون آگهی‌های دفاتر و مشاوران املاک؛ ${FW("ویژهٔ مشترکان")}">👤 فقط آگهی‌های شخصی</button><button type="button" class="chip chip--sus ${F.sus ? "is-on" : ""}" id="susChip" title="${FW("فقط برای مشترکان")}، همراه با دلیل مشکوک بودن">${icon("lock", 'width="14"')} آگهی‌های مشکوک</button>`;
       $("#dds").innerHTML = html;
       UI.hscroll($("#dds"));
       $("#ddMulti")?.addEventListener("change", (e) => { multiPick = e.target.checked; });
@@ -2009,7 +2018,7 @@ const App = (() => {
       $("#dropChip").addEventListener("click", () => set({ drop: F.drop ? "" : 1 }));
       $("#ownerChip").addEventListener("click", () => set({ owner: F.owner ? "" : 1 }));
       $("#susChip").addEventListener("click", () => {
-        if (!active()) { toast("نمایش آگهی‌های مشکوک فقط برای مشترکان است"); return go("#/account"); }
+        if (!active()) { toast(FW("نمایش آگهی‌های مشکوک فقط برای مشترکان است")); if (FMFree()) return subscribeDialog(); return go("#/account"); }
         set({ sus: F.sus ? "" : 1 });
       });
       $$(".dd").forEach((d) => {
@@ -2183,7 +2192,7 @@ const App = (() => {
       if (picked) r.items = r.items.filter((l) => l.id !== picked.id);
       $("#sTitle").innerHTML = `${esc(titleOf())}<small>${fa(r.total)} آگهی</small>`;
       document.title = `${titleOf()} | ${cfg.site.name}`;
-      $("#grid").innerHTML = r.owner_locked ? `<div class="ownlock"><b>🔥 ${fa(r.locked_more)} آگهی شخصی (مالک مستقیم) با این فیلترها پیدا شد</b><span>فیلتر «فقط آگهی‌های شخصی» ویژهٔ مشترکان است؛ برای دیدن این آگهی‌ها قفل را باز کنید.</span><button type="button" class="btn btn--gold" data-pcard-sub>🔓 بازکردن قفل (اشتراک)</button></div>`
+      $("#grid").innerHTML = r.owner_locked ? `<div class="ownlock"><b>🔥 ${fa(r.locked_more)} آگهی شخصی (مالک مستقیم) با این فیلترها پیدا شد</b><span>فیلتر «فقط آگهی‌های شخصی» ${FW("ویژهٔ مشترکان")} است؛ برای دیدن این آگهی‌ها قفل را باز کنید.</span><button type="button" class="btn btn--gold" data-pcard-sub>${FW("🔓 بازکردن قفل (اشتراک)")}</button></div>`
         : r.items.length || r.locked_more ? r.items.map((l) => UI.card(l)).join("") + (r.locked_more ? UI.lockCard(r.locked_more) : "")
         : `<div class="empty" style="grid-column:1/-1">${icon("search")}<h3>آگهی‌ای با این مشخصات نیست</h3><p>چند فیلتر را بردارید یا از دستیار بخواهید گزینه نزدیک پیدا کند.</p><a class="btn btn--ink" href="#/s?sort=score">نمایش همه</a></div>`;
       if (!r.items.length && !r.locked_more) relaxHints(id);
@@ -2304,7 +2313,7 @@ const App = (() => {
       ${ex.fair_low && ex.fair_high && !v.approx ? `<p class="small">بازهٔ قیمت منصفانه برای همین خانه: <b>${money(ex.fair_low)}</b> تا <b>${money(ex.fair_high)}</b> تومان (با در نظر گرفتن پراکندگی قیمت‌های این محله).</p>` : ""}
       ${ex.disagree ? `<p class="small note-soft">${icon("info", 'width="16"')} فرصت اعلام نشد: مدل قیمت فاصلهٔ زیادی نشان می‌دهد، ولی نزدیک‌ترین آگهی‌های مشابه همین محله این فاصله را تأیید نمی‌کنند.</p>` : ""}
       ${v.wide ? `<p class="small note-soft">${icon("info", 'width="16"')} منصفانه با این فاصله: قیمت‌های این محله خیلی پراکنده‌اند و این فاصله هنوز در دامنهٔ عادی محله است.</p>` : ""}
-      <p class="small">${v.approx ? "قیمت مورد انتظار، بازهٔ قیمت منصفانه و درصد دقیق برای مشترکان نمایش داده می‌شود." : ex.fair_low && ex.fair_high && askVal && l.deal !== "daily"
+      <p class="small">${v.approx ? FW("قیمت مورد انتظار، بازهٔ قیمت منصفانه و درصد دقیق برای مشترکان نمایش داده می‌شود.") : ex.fair_low && ex.fair_high && askVal && l.deal !== "daily"
         ? (askVal < ex.fair_low ? `یعنی حدود <b>${money(ex.fair_low - askVal)} تومان پایین‌تر</b> از کفِ این بازه.` : askVal > ex.fair_high ? `یعنی حدود <b>${money(askVal - ex.fair_high)} تومان بالاتر</b> از سقفِ این بازه.` : "یعنی قیمت این آگهی درون همین بازه است.")
         : diff != null && Math.abs(v.delta) > 0.005 ? `یعنی حدود <b>${money(Math.abs(diff))} تومان ${diff < 0 ? "کمتر" : "بیشتر"}</b> از قیمتی که برای همین خانه در همین محله انتظار می‌رود.` : "تقریباً همان قیمتی است که برای همین خانه در همین محله انتظار می‌رود."}</p>
       <p class="small muted">امتیاز ۰ تا ۱۰۰ رتبهٔ آگهی در محلهٔ خودش است؛ ۱۰۰ یعنی بهترین فرصت همین محله، نه اطمینان کامل.</p>
@@ -2321,7 +2330,7 @@ const App = (() => {
   /* نشانی تقریبی و راه تماس: فقط برای مشترکان؛ نمایش شماره به تصمیم مدیر در پنل */
   function contactBox(l, c) {
     const place = [c ? c.name : l.city_name, l.district].filter(Boolean).join("، ");
-    if (l.locked) return `<div class="contact contact--lock">${icon("lock", 'width="18"')}<div><b>نشانی تقریبی و راه تماس</b><span>برای مشترکان: نشانی تقریبی، موقعیت دقیق روی نقشه${cfg.display?.show_address === false ? "" : ""} و، اگر در دسترس باشد، شمارهٔ آگهی‌دهنده.</span></div></div>`;
+    if (l.locked) return `<div class="contact contact--lock">${icon("lock", 'width="18"')}<div><b>نشانی تقریبی و راه تماس</b><span>${FW("برای مشترکان")}: نشانی تقریبی، موقعیت دقیق روی نقشه${cfg.display?.show_address === false ? "" : ""} و، اگر در دسترس باشد، شمارهٔ آگهی‌دهنده.</span></div></div>`;
     const tel = l.phone ? String(l.phone).replace(/[^\d+]/g, "") : "";
     return `<div class="contact">
       <div><span class="muted small">نشانی تقریبی</span><b>${esc(l.address || place || "نامشخص")}</b></div>
@@ -2347,8 +2356,8 @@ const App = (() => {
         <div><span>قیمت آگهی</span><b>${l.pp_lo ? "حدود " + money(l.pp_lo) + " تا " + money(l.pp_hi) : money(ask)}</b><small>${l.pp_lo ? "🔒 دقیقش ویژهٔ اعضا" : "تومان"}</small></div>
         <div><span>بازهٔ ارزش برآوردی</span><b class="blur">۰٫۰ تا ۰٫۰</b><small>🔒</small></div>
         <div><span>فاصله تا کف بازه</span><b class="blur">۰۰۰ میلیون</b><small>🔒</small></div></div>
-        <p class="pcard__note">${esc(UI.gapText(v))}؛ بازهٔ ارزش برآوردی و فاصلهٔ قیمت با آن برای مشترکان نمایش داده می‌شود.</p>
-        <button type="button" class="btn btn--gold btn--block" data-pcard-sub>دیدن بازهٔ ارزش برآوردی (اشتراک)</button></div>`;
+        <p class="pcard__note">${esc(UI.gapText(v))}؛ بازهٔ ارزش برآوردی و فاصلهٔ قیمت با آن ${FW("برای مشترکان")} نمایش داده می‌شود.</p>
+        <button type="button" class="btn btn--gold btn--block" data-pcard-sub>${FW("دیدن بازهٔ ارزش برآوردی (اشتراک)")}</button></div>`;
     }
     const fair = l.fair_price || (v.delta != null ? ask / (1 + v.delta) : null);
     if (!fair) return "";
@@ -2406,9 +2415,9 @@ const App = (() => {
     if (ex.district_median) html += row(`میانهٔ قیمت هر متر در ${esc(l.district || "این محله")}، به نرخ امروز`, "متری " + money(ex.district_median), `از ${fa(ex.district_raw_n)} آگهی معتبر همین محله${ex.sellers ? ` و ${fa(ex.sellers)} فروشندهٔ مستقل` : ""}؛ آگهی‌های تازه‌تر وزن بیشتری دارند و چند آگهی از یک فروشنده یا با متن یکسان روی هم یک رأی حساب می‌شوند${ex.trend ? ` و قیمت آگهی‌های قدیمی‌تر با روند ماهانهٔ ${ex.trend > 0 ? "+" : "−"}${pct(ex.trend)} به امروز آورده شده` : ""}`);
     if (ex.spatial) html += row("سازگاری با محله‌های مجاور", `${ex.spatial[1] >= 0 ? "+" : "−"}${pct(ex.spatial[1])} با مجاورها`, `قیمت این محله با محله‌های اطرافش فاصلهٔ غیرعادی دارد و پشتوانهٔ فروشندگان مستقل کافی ندارد؛ ${pct(Math.abs(ex.spatial[0]))} به سمت قیمت مجاورها تعدیل شد${ex.nb_disc != null ? ` و فرصت بودن در برابر قیمت مجاورها هم سنجیده شد` : ""}.`);
     if (expM) html += row("قیمت مورد انتظار برای همین خانه", "متری " + money(expM), l.area && l.deal !== "daily" ? `برای ${fa(l.area)} متر حدود ${money(expM * l.area)} تومان` : "");
-    else if (v.approx) html += row("قیمت مورد انتظار برای همین خانه", `<span class="blur">متری ۰۰ میلیون</span>`, "با اشتراک");
+    else if (v.approx) html += row("قیمت مورد انتظار برای همین خانه", `<span class="blur">متری ۰۰ میلیون</span>`, FW("با اشتراک"));
     if (!l.locked && ex.comp_n) html += row("تأیید با آگهی‌های مشابه", `${fa(ex.comp_n)} آگهی`, ex.comp_disc != null ? `نزدیک‌ترین آگهی‌های همین محله از نظر متراژ، سن، طبقه و امکانات؛ فاصله از آن‌ها ${ex.comp_disc >= 0 ? pct(ex.comp_disc) + " ارزان‌تر" : pct(ex.comp_disc) + " گران‌تر"}` : "");
-    if (l.locked) html += row("تعدیل برای این خانه", `<span class="blur">+۰٪</span>`, ex.effects_count ? `${fa(ex.effects_count)} ویژگی اثر داشته؛ جزئیات با اشتراک` : "سن، متراژ، طبقه، آسانسور و پارکینگ این خانه لحاظ شده");
+    if (l.locked) html += row("تعدیل برای این خانه", `<span class="blur">+۰٪</span>`, ex.effects_count ? `${fa(ex.effects_count)} ویژگی اثر داشته؛ جزئیات ${FW("با اشتراک")}` : "سن، متراژ، طبقه، آسانسور و پارکینگ این خانه لحاظ شده");
     else if (ex.adj != null) html += row("تعدیل برای این خانه", (ex.adj >= 0 ? "+" : "−") + pct(ex.adj), ex.adj ? "نسبت به خط پایهٔ محله" : "بدون تعدیل");
     if (meM) html += row("این آگهی", "متری " + money(meM), ex.age_days ? `قیمتی که ${fa(ex.age_days)} روز پیش در آگهی درج شده` : "");
     html += row("اختلاف با قیمت محله", UI.gapText(v));
@@ -2549,7 +2558,7 @@ const App = (() => {
     const divarBtn = gone
       ? `<div class="ad-gone">${icon("alert")}<div><b>این آگهی در منبع حذف شده است</b><span>فروش یا اجاره احتمالاً انجام شده یا آگهی‌دهنده آن را برداشته است. آگهی‌های مشابه پایین صفحه را ببینید.</span></div></div>`
       : l.locked
-      ? `<button class="btn btn--hot btn--block btn--lg" id="divarBtn">${icon("arrow")} مشاهده آگهی اصلی</button><p class="agent__note">پیوند مستقیم آگهی اصلی و جزئیات کامل ارزش‌گذاری برای مشترکان فعال است.</p>`
+      ? `<button class="btn btn--hot btn--block btn--lg" id="divarBtn">${icon("arrow")} مشاهده آگهی اصلی</button><p class="agent__note">پیوند مستقیم آگهی اصلی و جزئیات کامل ارزش‌گذاری ${FW("برای مشترکان")} فعال است.</p>`
       : l.url ? `<a class="btn btn--hot btn--block btn--lg" href="${esc(l.url)}" target="_blank" rel="noopener nofollow">${icon("arrow")} مشاهده آگهی اصلی</a><p class="agent__note">اطلاعات تماس و جزئیات بیشتر در آگهی اصلی است.</p>` : "";
     view().innerHTML = `
     <article class="wrap ad">
@@ -3264,6 +3273,7 @@ const App = (() => {
       const it = NLP.intent(v);
       if (it === "greet") { say("درود! کدام شهر و چه نوع ملکی؟ بودجه را هم بگو."); return; }
       if (it === "method") { say(`امتیاز از فاصله قیمت آگهی تا قیمت منصفانه محله (با درنظرگرفتن سن بنا، طبقه، متراژ، آسانسور، پارکینگ، سند و ویژگی‌های دیگر)، اطمینان برآورد، کیفیت آگهی و تحولات قیمت ساخته می‌شود. <a href="#/method">توضیح کامل روش</a>`); return; }
+      if (it === "plans" && FMFree()) { say(`🎁 فعلاً همهٔ امکانات برای اعضا رایگان است. <a href="/account.html?register=1" data-free-join>عضویت رایگان</a>`); return; }
       if (it === "plans") { const p = cfg.plans || []; say(p.length ? `اشتراک‌ها: ${p.map((x) => `${esc(x.name)} ${fa(x.price)} تومان`).join("، ")}. با اشتراک، پیوند مستقیم آگهی اصلی و جزئیات کامل ارزش‌گذاری باز می‌شود. <a href="#/account">خرید اشتراک</a>` : "تعرفه اشتراک به‌زودی اعلام می‌شود."); return; }
       if (it === "loan") {
         const m = NLP.parseQuery(v).filters.max || 1e9, yr = +(NLP.normalize(v).match(/(\d+)\s*سال/) || [])[1] || 5;

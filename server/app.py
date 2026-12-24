@@ -85,6 +85,11 @@ PUBLIC_FILES = ("index.html", "app.html", "sky.html", "property.html", "account.
 SESSIONS: dict[str, float] = {}
 LOGIN_FAILS: dict[str, list] = {}
 LOCKED_FIELDS = ("url", "token")
+# نوشته‌های ثابت سربرگ و منو در حالت رایگان سایت
+FREE_HTML = (("خرید اشتراک (هفتگی / ماهانه)", "🎁 عضویت رایگان"), ("ورود و اشتراک", "ورود / عضویت رایگان"),
+             ("موقعیت دقیق فقط برای مشترکان نشان", "موقعیت دقیق فقط برای اعضا (عضویت رایگان) نشان"))
+FREE_LOCK_TEXT = ("🔒 نام خیابان، آدرس دقیق، توضیحات مالک، شماره تماس و لینک مستقیم آگهی اصلی برای اعضا باز است. "
+                  "عضویت فعلاً رایگان است؛ با شمارهٔ موبایل ثبت‌نام کنید تا همهٔ مشخصات را ببینید.")
 
 
 def hash_pw(pw: str, salt: str) -> str:
@@ -396,7 +401,7 @@ class App:
             "mode": "server",
             "site": {**DEFAULT_SITE, **(s.get_setting("site") or {})},
             "display": {k: v for k, v in {**DEFAULT_DISPLAY, **(s.get_setting("display") or {})}.items() if k != "contact_mode"},
-            "plans": b.plans(), "payable": b.payable(), "test_payments": b.cfg()["test_mode"],
+            "free_mode": b.free_mode(), "plans": b.plans(), "payable": b.payable() and not b.free_mode(), "test_payments": b.cfg()["test_mode"],
             "free_preview": int(b.cfg().get("free_preview") or 0),
             "free_results": int(b.cfg().get("free_results") or 0),
             "trial_days": int(b.cfg().get("trial_days") or 0) if b.cfg().get("trial_enabled") else 0,
@@ -605,7 +610,17 @@ class Handler(BaseHTTPRequestHandler):
             data = data.replace(b'<html lang="fa" dir="rtl">', b'<html lang="fa" dir="rtl" data-design="new" data-design-src="site">', 1)
         return data
 
+    def mark_free(self, html: str) -> str:
+        """حالت رایگان: نشانهٔ is-free روی <html> تا متن‌ها از همان اول «عضویت رایگان» باشند، نه «خرید اشتراک»."""
+        if not self.app.billing.free_mode():
+            return html
+        for a, b in FREE_HTML:
+            html = html.replace(a, b)
+        return sitepage.html_class(html, "is-free")
+
     def send_text(self, text: str, ctype: str, status=200, cache="public, max-age=600"):
+        if ctype.startswith("text/html"):   # پس از کش؛ با تغییر کلید در پنل، همهٔ صفحه‌ها فوراً درست می‌شوند
+            text = self.mark_free(text)
         body = text.encode()
         self._gzipped = False
         body = self.gz(body, ctype)
@@ -836,6 +851,8 @@ class Handler(BaseHTTPRequestHandler):
             data = self.page_html(data)
         elif rel.endswith(".html"):
             data = self.versioned(data)
+        if rel.endswith(".html"):
+            data = self.mark_free(data.decode()).encode()
         self._gzipped = False
         data = self.gz(data, ctype, key=None if rel.endswith(".html") else (rel, target.stat().st_mtime_ns))
         self.send_response(200)
@@ -1100,7 +1117,7 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(d.get("verdict"), dict):
                 d["verdict"] = {k: v for k, v in d["verdict"].items() if k not in ("fair", "fair_ppm", "estimated_profit")}
             d["claims"] = []
-            d["description"] = "🔒 نام خیابان، آدرس دقیق، توضیحات مالک، شماره تماس و لینک مستقیم آگهی اصلی ویژهٔ اعضای دارای اشتراک است. با تهیه اشتراک به تمامی مشخصات و لینک منبع دسترسی خواهید داشت."
+            d["description"] = FREE_LOCK_TEXT if self.app.billing.free_mode() else "🔒 نام خیابان، آدرس دقیق، توضیحات مالک، شماره تماس و لینک مستقیم آگهی اصلی ویژهٔ اعضای دارای اشتراک است. با تهیه اشتراک به تمامی مشخصات و لینک منبع دسترسی خواهید داشت."
             if isinstance(d.get("feat"), dict):
                 d["feat"].pop("address", None)
             if isinstance(d.get("attributes"), list):
@@ -1609,6 +1626,8 @@ class Handler(BaseHTTPRequestHandler):
             for key, default in (("site", DEFAULT_SITE), ("display", DEFAULT_DISPLAY), ("billing", DEFAULT_BILLING)):
                 if isinstance(data.get(key), dict):
                     clean = {k: v for k, v in data[key].items() if k in default}
+                    if "free_mode" in clean:
+                        clean["free_mode"] = bool(clean["free_mode"])
                     if key == "site" and "videos" in clean:   # فهرست ویدیوها: فقط پیوند، عنوان، توضیح و وضعیت؛ حداکثر ۱۲ ردیف
                         vs = clean["videos"] if isinstance(clean["videos"], list) else []
                         clean["videos"] = [{"url": str(v.get("url") or "").strip()[:2000], "title": str(v.get("title") or "").strip()[:120],
@@ -1698,6 +1717,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("رمز دست‌کم ۶ نویسه باشد")
                 salt = secrets.token_hex(8)
                 s.set_setting("admin", {"salt": salt, "hash": hash_pw(data["new_password"], salt)})
+            for k in ("top", "home-html|"):   # حالت رایگان/پولی متن آگهی‌های قفل را عوض می‌کند
+                sitepage.invalidate(k)
             sitepage.invalidate("config|")   # تغییر تعرفه، روش پرداخت یا تنظیم سایت فوراً در /api/config دیده شود
             sitepage.invalidate("site-setting")
             return self.send_json({"ok": True})

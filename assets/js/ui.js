@@ -192,7 +192,7 @@ const UI = (() => {
       ${opts.mini ? "" : hasRange ? `<div class="pbar__labs" style="display:flex;justify-content:space-between;font-size:11px;color:var(--ink-2);white-space:nowrap;">
         <span><i style="color:#d4a017">●</i> ارزان‌تر — سمت فرصت</span><span>گران‌تر <i style="color:#ef4444">●</i></span>
       </div>` : `<div class="pbar__labs" style="display:flex;justify-content:space-between;font-size:11px;color:var(--ink-2);white-space:nowrap;">
-        <span><i style="color:#10b981">●</i> ارزان‌تر</span><span>کف و سقف دقیق برای مشترکان</span><span><i style="color:#ef4444">●</i> گران‌تر</span>
+        <span><i style="color:#10b981">●</i> ارزان‌تر</span><span>${FW("کف و سقف دقیق برای مشترکان")}</span><span><i style="color:#ef4444">●</i> گران‌تر</span>
       </div>`}
     </div>`;
   }
@@ -243,6 +243,7 @@ const UI = (() => {
   }
   /* کارت قفل: نتیجه‌های بعد از سهم رایگان */
   function lockCard(n) {
+    if (FMFree()) return `<article class="card card--lock"><div class="lockbox">${icon("lock")}<h3>${fa(n)} نتیجهٔ دیگر برای اعضا</h3><p>عضویت فعلاً رایگان است؛ با شمارهٔ موبایل عضو شوید تا همهٔ نتیجه‌ها، قیمت دقیق و پیوند مستقیم آگهی اصلی باز شود.</p><a class="btn btn--hot" href="/account.html?register=1" data-free-join>عضویت رایگان</a></div></article>`;
     return `<article class="card card--lock"><div class="lockbox">${icon("lock")}<h3>${fa(n)} نتیجهٔ دیگر برای مشترکان</h3><p>${fa(DataLayer.config.free_results || 10)} نتیجهٔ اول هر جست‌وجو رایگان است. با اشتراک، همهٔ نتیجه‌ها، آگهی‌های مشکوک همراه با دلیل و پیوند مستقیم آگهی اصلی باز می‌شود.</p>${DataLayer.config.trial_days && !DataLayer.me ? `<a class="btn btn--hot" href="#/account">ثبت‌نام و ${fa(DataLayer.config.trial_days)} روز رایگان</a>` : `<a class="btn btn--hot" href="#/account">دیدن اشتراک‌ها</a>`}</div></article>`;
   }
 

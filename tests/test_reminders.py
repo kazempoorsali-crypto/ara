@@ -21,6 +21,7 @@ def ok(cond, msg):
 
 st = Store(Path(tempfile.mkdtemp()) / "t.db")
 bill = Billing(st)
+st.set_setting("billing", {**(st.get_setting("billing") or {}), "free_mode": False})   # این آزمون‌ها حالت پولی را می‌سنجند
 bale, tg = Bale(st, bill), Telegram(st, bill)
 sent = []
 bale.call = lambda m, body=None, timeout=30: sent.append(("bale", body["chat_id"], body["text"])) or None   # پاسخ خالی (مثل واسط)
@@ -43,6 +44,10 @@ st.x("INSERT INTO bale_links VALUES(?,?,?,?)", (P, 22, 1, 1))
 st.x("INSERT INTO tg_links VALUES(?,?,?,?)", (P, 33, 1, 1))
 ok(R.run_once(app, NOW) == 0, "۱۰ روز مانده: پیامی نمی‌رود")
 t = until - 3 * 86400 + 60
+st.set_setting("billing", {"free_mode": True})
+ok(R.run_once(app, t) == 0 and not sent, "حالت رایگان سایت: یادآوری تمدید نمی‌رود")
+ok(bill.user(P)["paid"] and not bill.user(P)["free"] and bill.user(P)["days_left"] >= 9, "حالت رایگان: روزهای اشتراک خریداری‌شده دست نمی‌خورد")
+st.set_setting("billing", {"free_mode": False})
 for h in range(48):   # دو روز، هر ساعت یک بار بررسی
     R.run_once(app, t + h * 3600)
 ok(len(sent) == 1 and sent[0][0] == "bale" and "روز دیگر تمام می‌شود" in sent[0][2], "سه روز مانده: فقط یک پیام، فقط در بله (نه تلگرام)، با وجود پاسخ خالی پیام‌رسان")
