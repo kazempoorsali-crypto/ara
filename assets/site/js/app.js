@@ -263,7 +263,7 @@
     var dots = document.querySelector("[data-hero-dots]"), base = document.querySelector("[data-hero-photo]"), root = document.documentElement;
     var net = navigator.connection || {};
     if (!dots || !base || matchMedia("(max-width: 760px)").matches || net.saveData || /2g/.test(net.effectiveType || "")) return;
-    var ORDER = ["maket", "tehran", "nama"], ready = { maket: 1 }, timer = 0, visible = true, want = "maket";
+    var ORDER = ["tehran", "nama", "maket"], ready = { tehran: 1 }, timer = 0, visible = true, want = "tehran";
     var still = LITE || matchMedia("(prefers-reduced-motion: reduce)").matches;   /* تعویض فقط با دست */
     var pause = dots.querySelector("[data-scene-pause]"), paused = still;
     var url = function (n) { return "/assets/img/hero/" + n + (FM.theme === "light" ? "-day" : "-night") + ".webp"; };
@@ -300,7 +300,7 @@
       else go(b.dataset.sceneTo);
       plan();
     });
-    root.addEventListener("fm:theme", function () { ready = { maket: 1 }; });
+    root.addEventListener("fm:theme", function () { ready = { tehran: 1 }; });
     if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { visible = es[es.length - 1].isIntersecting; }).observe(base);
     if (still) pause.hidden = true;
     dots.hidden = false;

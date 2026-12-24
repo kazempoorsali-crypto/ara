@@ -224,19 +224,22 @@ select { font: inherit; }
 /* برچسب‌های شناور محله روی افق شهر */
 
 /* بخش اول: سه صحنه. رنگ زمینه پیش از رسیدن عکس هم‌رنگ خود عکس است تا پرشی دیده نشود */
-.hero__photo { position: absolute; inset: 0; background: #0a1612 url("/assets/img/hero/maket-night.webp") 0 100% / cover no-repeat; }
-[data-theme="light"] .hero__photo { background-color: #d9dfe5; background-image: url("/assets/img/hero/maket-day.webp"); }
-.hero__photo--tehran, .hero__photo--nama { opacity: 0; transition: opacity 1.4s ease; }
-.hero__photo--tehran { background: #04264a url("/assets/img/hero/tehran-night.webp") 30% 100% / cover no-repeat; }
-[data-theme="light"] .hero__photo--tehran { background-color: #4f97d3; background-image: url("/assets/img/hero/tehran-day.webp"); }
+/* لایهٔ پایه تهران است (AVIF سبک، WebP برای مرورگر قدیمی)؛ دو تصویر دیگر پس از باز شدن صفحه می‌آیند */
+.hero__photo { position: absolute; inset: 0; background: #04264a 30% 100% / cover no-repeat; background-image: url("/assets/img/hero/tehran-night.webp"); background-image: image-set(url("/assets/img/hero/tehran-night.avif") type("image/avif"), url("/assets/img/hero/tehran-night.webp") type("image/webp")); }
+[data-theme="light"] .hero__photo { background-color: #4f97d3; background-image: url("/assets/img/hero/tehran-day.webp"); background-image: image-set(url("/assets/img/hero/tehran-day.avif") type("image/avif"), url("/assets/img/hero/tehran-day.webp") type("image/webp")); }
+.hero__photo--maket, .hero__photo--nama { opacity: 0; transition: opacity 1.4s ease; }
+.hero__photo--maket { background: #0a1612 url("/assets/img/hero/maket-night.webp") 0 100% / cover no-repeat; }
+[data-theme="light"] .hero__photo--maket { background-color: #e4ecea; background-image: url("/assets/img/hero/maket-day.webp"); }
 .hero__photo--nama { background: #051c36 url("/assets/img/hero/nama-night.webp") 0 40% / cover no-repeat; }
 [data-theme="light"] .hero__photo--nama { background-color: #9cc3de; background-image: url("/assets/img/hero/nama-day.webp"); }
-[data-scene="tehran"] .hero__photo--tehran, [data-scene="nama"] .hero__photo--nama { opacity: 1; }
+[data-scene="maket"] .hero__photo--maket, [data-scene="nama"] .hero__photo--nama { opacity: 1; }
 @media (max-width: 760px) {
-  .hero__photo { background-image: url("/assets/img/hero/maket-night-m.webp"); background-position: 50% 100%; }
-  [data-theme="light"] .hero__photo { background-image: url("/assets/img/hero/maket-day-m.webp"); }
+  .hero__photo { background-position: 50% 100%; background-image: url("/assets/img/hero/tehran-night-m.webp"); background-image: image-set(url("/assets/img/hero/tehran-night-m.avif") type("image/avif"), url("/assets/img/hero/tehran-night-m.webp") type("image/webp")); }
+  [data-theme="light"] .hero__photo { background-image: url("/assets/img/hero/tehran-day-m.webp"); background-image: image-set(url("/assets/img/hero/tehran-day-m.avif") type("image/avif"), url("/assets/img/hero/tehran-day-m.webp") type("image/webp")); }
 }
 .hero__scrim { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg, var(--bg) 0%, transparent 9%), linear-gradient(270deg, var(--sc-shade, transparent) 0%, var(--sc-shade2, transparent) 45%, transparent 66%); }
+/* موبایل: متن بالای تصویر است، پس سایه از بالا می‌آید نه از کنار */
+@media (max-width: 760px) { .hero__scrim { background: linear-gradient(0deg, var(--bg) 0%, transparent 9%), linear-gradient(180deg, var(--sc-shade2, transparent) 0%, var(--sc-shade2, transparent) 40%, transparent 66%); } }
 /* رنگ تیتر، منو و آیکن‌ها برای هر صحنه در روز و شب؛ --sc-chip زمینهٔ مات دکمه‌های گرد است تا روی هر تصویری خوانا بمانند */
 html[data-scene] { --hero-ink: #fff; --hero-em: #f3cf6a; --sc-nav: #f4f7f5; --sc-chip: #12261f; --sc-chip-ink: #f4f7f5; --sc-chip-line: rgba(255,255,255,.26); --sc-panel: rgba(16,34,27,.93); --sc-sky: #9cc8f5; --sc-ts: 0 2px 14px rgba(0,0,0,.45); }
 html[data-scene="tehran"], html[data-scene="nama"] { --sc-chip: #0c2947; --sc-panel: rgba(9,32,57,.93); --sc-shade: rgba(2,18,38,.45); --sc-shade2: rgba(2,18,38,.2); }
@@ -742,7 +745,7 @@ a.btn--gold:active, button.btn--gold:active, a.btn--drop:active, .hero .btn--sky
 }
 @media (max-width: 760px) { .masonry__col { filter: none; } }
 .lite .masonry__col { filter: none; }
-@media (prefers-reduced-motion: reduce) { .hero__photo--tehran, .hero__photo--nama { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .hero__photo--maket, .hero__photo--nama { transition: none; } }
 /* عمق با ماوس: مقدارها را app.js می‌دهد */
 .hero__photo { transform: translate3d(calc(var(--px, 0) * -16px), calc(var(--sy, 0%) + var(--py, 0) * -10px), 0) scale(1.025); }
 @media (hover: hover) and (min-width: 761px) { .hero .hbox, .hero .hero__stats { translate: calc(var(--px, 0) * 9px) calc(var(--py, 0) * 6px); } }
