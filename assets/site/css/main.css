@@ -224,15 +224,15 @@ select { font: inherit; }
 /* برچسب‌های شناور محله روی افق شهر */
 
 /* عکس بخش اول: همان شهر در شب و روز (WebP). رنگ زمینه پیش از رسیدن عکس هم‌رنگ آسمان همان عکس است تا هیچ پرشی دیده نشود */
-.hero__photo { position: absolute; inset: 0 0 -7%; background: #0b1a16 url("/assets/img/hero/night.webp") 22% 0 / cover no-repeat; }
-[data-theme="light"] .hero__photo { background-color: #dfe6ea; background-image: url("/assets/img/hero/day.webp"); }
+.hero__photo { position: absolute; inset: 0 0 -7%; background: #0d1530 url("/assets/img/hero/night.webp") 22% 0 / cover no-repeat; }
+[data-theme="light"] .hero__photo { background-color: #9fb6d6; background-image: url("/assets/img/hero/day.webp"); }
 @media (max-width: 760px) {
   .hero__photo { background-image: url("/assets/img/hero/night-m.webp"); background-position: 50% 0; }
   [data-theme="light"] .hero__photo { background-image: url("/assets/img/hero/day-m.webp"); }
 }
 /* سایهٔ نرم زیر متن (سمت راست) و محوشدن لبهٔ پایین در رنگ صفحه */
-.hero__scrim { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg, var(--bg) 0%, transparent 22%), linear-gradient(270deg, rgba(7,14,11,.72) 0%, rgba(7,14,11,.4) 45%, transparent 72%); }
-[data-theme="light"] .hero__scrim { background: linear-gradient(0deg, var(--bg) 0%, transparent 22%), linear-gradient(270deg, rgba(255,252,245,.86) 0%, rgba(255,252,245,.6) 45%, transparent 74%); }
+.hero__scrim { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg, var(--bg) 0%, transparent 22%), linear-gradient(270deg, rgba(7,14,11,.7) 0%, rgba(7,14,11,.34) 42%, transparent 66%); }
+[data-theme="light"] .hero__scrim { background: linear-gradient(0deg, var(--bg) 0%, transparent 22%), linear-gradient(270deg, rgba(255,252,245,.8) 0%, rgba(255,252,245,.48) 42%, transparent 66%); }
 @media (max-width: 760px) {
   .hero__scrim { background: linear-gradient(0deg, var(--bg) 0%, transparent 16%), linear-gradient(180deg, rgba(7,14,11,.66) 0%, rgba(7,14,11,.45) 55%, transparent 80%); }
   [data-theme="light"] .hero__scrim { background: linear-gradient(0deg, var(--bg) 0%, transparent 16%), linear-gradient(180deg, rgba(255,252,245,.82) 0%, rgba(255,252,245,.62) 55%, transparent 80%); }
@@ -240,7 +240,7 @@ select { font: inherit; }
 .hero__content::before {
   content: ""; position: absolute; inset: -6% -10%;
   background: radial-gradient(70% 60% at 60% 46%, rgba(7, 12, 9, .5), rgba(7, 12, 9, .22) 55%, transparent 78%);
-  border-radius: 40px; z-index: -1; pointer-events: none; backdrop-filter: blur(2px);
+  border-radius: 40px; z-index: -1; pointer-events: none;   /* بدون تار کردن عکس پشت متن */
 }
 [data-theme="light"] .hero__content::before { background: radial-gradient(70% 60% at 60% 46%, rgba(255, 253, 248, .55), rgba(255, 253, 248, .25) 55%, transparent 78%); }
 .hero__content {
