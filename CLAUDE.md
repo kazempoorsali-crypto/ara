@@ -14,3 +14,11 @@ Whenever the user asks to write, rewrite, revise or review a thesis, dissertatio
 - `q1-manuscript-master` for articles, thesis-to-article work and reviewer responses (structure, rigor, data and citation integrity), or `q1-reviewer` when the request is a review or referee report.
 - `thesis-chapter4-quant` for a quantitative Chapter 4 or hypothesis testing on a data file.
 - `human-voice-writing` from the first draft to the final check, on every piece of prose delivered. The text must be formal and professional but fluent: an academic who has not seen the analysis understands every paragraph on first reading. Follow its order of work, write Persian and English versions separately from one argument map instead of translating, keep Persian text impersonal (no «ما») with simple past for what was done and found, and run `check_flow.py` before delivery. For every Word or PowerPoint file, also follow its `references/layout.md` and run `layout_check.py --marks --fix` last (alignment, RTL, brackets, decimals, sharp figures). It never changes numbers, citations, results or the strength of a claim.
+
+# Persian writing support
+
+Use `persian-writing` automatically for any Persian text, together with the skills above: orthography, نیم‌فاصله, translation in either direction, mixed Persian and English layout, and the final `persian_cleanup.py --edit` / `fa_lint.py --check` pass. The user's preferences and `human-voice-writing` override its defaults: font B Nazanin (B Lotus if asked), not Vazirmatn; academic text stays formal and impersonal (no «ما», simple past for what was done), never colloquial; `layout_check.py --marks --fix` still runs last. Cleanup must not change numbers, citations or quoted text.
+
+# Website motion
+
+Use `reanimate` automatically when a website task asks to reproduce the motion or interaction of a reference (URL, video or gif). Clone movement and layout behaviour only: use the user's own text, images and branding, not the reference site's.

@@ -318,6 +318,13 @@
       "source": "anthropics/skills",
       "sourceType": "github"
     },
+    "persian-writing": {
+      "commit": "960d70a3cb3eff2a16f26bcdcc835bdcd2ea3c9f",
+      "computedHash": "f2c8fdf6c8c8fb7b4e1d74063e52865189b1c8a58b3237e9dab3f754f9182c01",
+      "skillPath": "SKILL.md",
+      "source": "ali2000hos/persian-writing",
+      "sourceType": "github"
+    },
     "pick-ui-library": {
       "computedHash": "",
       "skillPath": "skills/pick-ui-library/SKILL.md",
@@ -341,6 +348,13 @@
       "computedHash": "",
       "skillPath": "skills/prototype/SKILL.md",
       "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "reanimate": {
+      "commit": "3f7a55a2986a84ca2173e86ee9127eefe31d046d",
+      "computedHash": "5c7f0f2362037d5a45ae799c54ae427631d797c2b8ce0c32cdfde111883b3e1c",
+      "skillPath": "skills/reanimate/SKILL.md",
+      "source": "NiazMorshed2007/reanimate",
       "sourceType": "github"
     },
     "redesign-existing-projects": {
