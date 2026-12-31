@@ -80,8 +80,8 @@ DEFAULT_SITE = {"name": "فرصت ملک", "tagline": "ارزش واقعی مل�
 DEFAULT_DISPLAY = {"contact_mode": "none", "show_address": True}
 # اطلاعاتی که فقط مالک سایت می‌تواند بدهد؛ تا خالی است، جمله یا سطر مربوط در سایت نمایش داده نمی‌شود
 DEFAULT_OWNER = {"support_url": "", "support_label": "", "legal_name": "", "refund_text": "", "enamad_url": "",
-                 # نوار اعتماد پانویس و دادهٔ ساخت‌یافتهٔ سازمان (تلفن، ساعت پاسخ‌گویی، شبکه‌های اجتماعی)؛ خالی = نمایش داده نمی‌شود
-                 "phone": "", "hours": "", "instagram": "", "telegram": "", "bale": "", "eitaa": "", "aparat": "", "linkedin": ""}
+                 # نوار اعتماد پانویس و دادهٔ ساخت‌یافتهٔ سازمان (ساعت پاسخ‌گویی، شبکه‌های اجتماعی)؛ تلگرام و بلهٔ خالی = نشانی ربات‌های سایت
+                 "hours": "", "instagram": "", "telegram": "", "bale": "", "eitaa": "", "aparat": "", "linkedin": ""}
 OWNER_SOCIAL = ("instagram", "telegram", "bale", "eitaa", "aparat", "linkedin")
 PUBLIC_DIRS = ("assets",)
 PUBLIC_FILES = ("index.html", "app.html", "sky.html", "account.html", "admin.html", "favicon.svg", "manifest.webmanifest")
@@ -1186,7 +1186,7 @@ class Handler(BaseHTTPRequestHandler):
         return d
 
     def with_trust(self, body: str) -> str:
-        """نوار اعتماد (تلفن، ساعت پاسخ‌گویی، شبکه‌های اجتماعی، نماد اعتماد) درست بالای سطر حقوقی پانویس؛ فقط اگر در پنل ثبت شده باشد."""
+        """نوار اعتماد (تلگرام، بله، ساعت پاسخ‌گویی، شبکه‌های اجتماعی، نماد اعتماد) درست بالای سطر حقوقی پانویس؛ فقط اگر در پنل ثبت شده باشد."""
         t = seo.trust_html(self.app)
         return body.replace('<div class="foot__legal"', t + '\n      <div class="foot__legal"', 1) if t else body
 
@@ -1770,8 +1770,6 @@ class Handler(BaseHTTPRequestHandler):
                 for k in OWNER_SOCIAL:
                     if o.get(k) and not o[k].startswith("https://"):
                         raise ValueError("پیوند شبکه‌های اجتماعی باید با https:// شروع شود")
-                if o.get("phone") and not re.fullmatch(r"\+?[0-9][0-9 \-]{5,18}", o["phone"]):
-                    raise ValueError("شمارهٔ تلفن فقط رقم، فاصله، خط تیره و + اول")
                 sitepage.invalidate("home-html|")
                 s.set_setting("owner", {**DEFAULT_OWNER, **(s.get_setting("owner") or {}), **o})
             if data.get("new_password"):

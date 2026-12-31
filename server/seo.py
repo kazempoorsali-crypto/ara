@@ -144,12 +144,32 @@ def _site(app):
 SOCIAL = (("instagram", "اینستاگرام"), ("telegram", "تلگرام"), ("bale", "بله"), ("eitaa", "ایتا"), ("aparat", "آپارات"), ("linkedin", "لینکدین"))
 
 
+OFFICE_HOURS = "شنبه تا چهارشنبه، ۸ تا ۱۶"   # ساعت اداری ایران؛ از پنل قابل تغییر است
+BOTS = (("telegram", "telegram", "https://t.me/"), ("bale", "bale", "https://ble.ir/"))
+
+
 def owner(app) -> dict:
-    """اطلاعات هویت و اعتماد که فقط مالک سایت در پنل می‌دهد؛ تا خالی است، هیچ‌جا نمایش داده یا در داده‌های ساخت‌یافته نوشته نمی‌شود."""
+    """اطلاعات هویت و اعتماد از پنل. راه ارتباط، تلگرام و بله است (نه تلفن): اگر نشانی جدا داده نشده باشد،
+    نشانی همان ربات فعال سایت از تنظیمات ربات برداشته می‌شود. بقیه تا خالی است هیچ‌جا نمی‌آید."""
     try:
-        return {k: (v or "").strip() for k, v in (app.store.get_setting("owner") or {}).items() if isinstance(v, str)}
+        o = {k: (v or "").strip() for k, v in (app.store.get_setting("owner") or {}).items() if isinstance(v, str)}
+        o.pop("phone", None)
+        for k, key, base in BOTS:
+            c = app.store.get_setting(key) or {}
+            name = str(c.get("bot_username") or "").strip().lstrip("@")
+            if not o.get(k) and c.get("token") and re.fullmatch(r"\w{3,64}", name):
+                o[k] = base + name
+        if not o.get("hours"):
+            o["hours"] = OFFICE_HOURS
+        return o
     except Exception:  # noqa: BLE001
         return {}
+
+
+def contacts(o) -> list:
+    """[(برچسب، نشانی)] راه‌های ارتباط مستقیم: تلگرام و بله با شناسه."""
+    return [(f"{lbl} (@{o[k].rstrip('/').rsplit('/', 1)[-1].lstrip('@')})", o[k])
+            for k, lbl in (("telegram", "تلگرام"), ("bale", "بله")) if o.get(k, "").startswith("https://")]
 
 
 def org_id(base) -> str:
@@ -179,8 +199,9 @@ def site_graph(app, base) -> dict:
     if o.get("legal_name"):
         org["legalName"] = o["legal_name"]
     cp = {}
-    if o.get("phone"):
-        org["telephone"] = cp["telephone"] = o["phone"]
+    links = [u for _, u in contacts(o)]
+    if links:
+        cp["url"] = links[0]
     if site.get("email"):
         org["email"] = cp["email"] = site["email"]
     if cp:
@@ -194,13 +215,13 @@ def trust_html(app) -> str:
     """نوار اعتماد پانویس: تلفن، ساعت پاسخ‌گویی، شبکه‌های اجتماعی و نماد اعتماد؛ فقط آنچه در پنل ثبت شده است."""
     o, site = owner(app), _site(app)
     bits = []
-    if o.get("phone"):
-        bits.append(f'<a href="tel:{ESC(re.sub(r"[^0-9+]", "", o["phone"]))}" dir="ltr">{ESC(o["phone"])}</a>')
-    if o.get("hours"):
-        bits.append(f"<span>پاسخ‌گویی: {ESC(o['hours'])}</span>")
+    con = contacts(o)
+    bits += [f'<a href="{ESC(u)}" rel="noopener me" target="_blank">ارتباط در {ESC(t)}</a>' for t, u in con]
+    if con:
+        bits.append(f"<span>پاسخ‌گویی پشتیبانی: {ESC(o['hours'])}</span>")
     if site.get("email"):
         bits.append(f'<a href="mailto:{ESC(site["email"])}" dir="ltr">{ESC(site["email"])}</a>')
-    bits += [f'<a href="{ESC(o[k])}" rel="noopener me" target="_blank">{lbl}</a>' for k, lbl in SOCIAL if o.get(k, "").startswith("https://")]
+    bits += [f'<a href="{ESC(o[k])}" rel="noopener me" target="_blank">{lbl}</a>' for k, lbl in SOCIAL if k not in ("telegram", "bale") and o.get(k, "").startswith("https://")]
     if o.get("enamad_url") and o.get("legal_name"):
         bits.append(f'<a href="{ESC(o["enamad_url"])}" rel="noopener" target="_blank">نماد اعتماد الکترونیکی</a>')
     return f'<div class="foot-trust" aria-label="راه‌های ارتباط">{"".join(bits)}</div>' if bits else ""
@@ -351,11 +372,13 @@ def _contact_html(app) -> str:
     rows = []
     if o.get("legal_name"):
         rows.append(f"<li>{ESC(o['legal_name'])}</li>")
-    if o.get("phone"):
-        rows.append(f'<li>تلفن: <a href="tel:{ESC(re.sub(r"[^0-9+]", "", o["phone"]))}" dir="ltr">{ESC(o["phone"])}</a>{"، " + ESC(o["hours"]) if o.get("hours") else ""}</li>')
+    con = contacts(o)
+    rows += [f'<li>ارتباط در <a href="{ESC(u)}" rel="noopener me" target="_blank">{ESC(t)}</a></li>' for t, u in con]
+    if con:
+        rows.append(f"<li>ساعت پاسخ‌گویی پشتیبانی: {ESC(o['hours'])}</li>")
     if site.get("email"):
         rows.append(f'<li>ایمیل: <a href="mailto:{ESC(site["email"])}" dir="ltr">{ESC(site["email"])}</a></li>')
-    rows += [f'<li><a href="{ESC(o[k])}" rel="noopener me">{lbl}</a></li>' for k, lbl in SOCIAL if o.get(k, "").startswith("https://")]
+    rows += [f'<li><a href="{ESC(o[k])}" rel="noopener me">{lbl}</a></li>' for k, lbl in SOCIAL if k not in ("telegram", "bale") and o.get(k, "").startswith("https://")]
     return f"<ul>{''.join(rows)}</ul>" if rows else ""
 
 
