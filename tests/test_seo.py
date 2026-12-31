@@ -45,7 +45,9 @@ for i in range(150):
     st.upsert(item)
 valuation.recompute(st)
 # اطلاعات اعتماد: یک صفحهٔ معتبر و یک پیوند نامعتبر (http) که نباید هیچ‌جا بیاید
-st.set_setting("owner", {"instagram": "https://instagram.com/forsatmelk_test", "telegram": "http://t.me/bad", "phone": "021-12345678"})
+st.set_setting("owner", {"instagram": "https://instagram.com/forsatmelk_test", "eitaa": "http://eitaa.com/bad", "phone": "021-12345678"})
+st.set_setting("telegram", {"token": "1:test", "bot_username": "fm_test_bot"})   # ربات فعال: نشانی‌اش خودکار راه ارتباط می‌شود
+st.set_setting("bale", {"token": "", "bot_username": "fm_off_bot"})   # ربات خاموش: نمایش داده نمی‌شود
 AD = st.q("SELECT id FROM listings WHERE status='active' ORDER BY score DESC LIMIT 1", one=True)["id"]
 del st
 
@@ -88,9 +90,10 @@ try:
     lds = seo_check.blocks(home)
     orgs = [n for b in lds for n in seo_check._nodes(b) if n.get("@type") == "Organization"]
     ok(len(orgs) == 1, "صفحهٔ اصلی فقط یک تعریف سازمان دارد")
-    ok(orgs[0].get("sameAs") == ["https://instagram.com/forsatmelk_test"], "sameAs فقط پیوند https ثبت‌شده در پنل (پیوند http کنار رفت)")
-    ok(orgs[0].get("telephone") == "021-12345678" and orgs[0]["logo"]["width"] == 512, "تلفن پنل و لوگوی ۵۱۲ پیکسلی در گراف سازمان")
-    ok('class="foot-trust"' in home and "instagram.com/forsatmelk_test" in home and "t.me/bad" not in home, "نوار اعتماد پانویس صفحهٔ اصلی")
+    ok(orgs[0].get("sameAs") == ["https://instagram.com/forsatmelk_test", "https://t.me/fm_test_bot"], "sameAs: پیوند https پنل و ربات فعال (پیوند http و ربات خاموش کنار رفتند)")
+    ok("telephone" not in orgs[0] and orgs[0]["contactPoint"]["url"] == "https://t.me/fm_test_bot" and orgs[0]["logo"]["width"] == 512, "راه ارتباط سازمان ربات تلگرام است، نه تلفن")
+    ok("021-12345678" not in home and "شنبه تا چهارشنبه، ۸ تا ۱۶" in home, "شمارهٔ تلفن هیچ‌جا نمی‌آید؛ ساعت اداری نمایش داده می‌شود")
+    ok('class="foot-trust"' in home and "instagram.com/forsatmelk_test" in home and "eitaa.com/bad" not in home, "نوار اعتماد پانویس صفحهٔ اصلی")
     city = get("/melk/rasht")[1]
     ok('class="foot-trust"' in city and 'href="/rahnama/rasht"' in city and 'href="/rahnama/melk-arzan"' in city and 'href="/rahnama"' in city,
        "صفحهٔ شهر: نوار اعتماد و پیوند به راهنمای شهر، راهنماهای موضوعی و صفحهٔ مادر")
