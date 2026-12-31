@@ -27,10 +27,14 @@ const App = (() => {
     bindGlobal();
     route();
   }
+  /* عنوانی که سرور برای همین نشانی ساخته (شهر، محله، آگهی، راهنما) نباید با اجرای برنامه عوض شود: گوگل صفحهٔ رندرشده را می‌خواند.
+     فقط روی همان نشانی اول می‌ماند؛ با رفتن به صفحهٔ دیگر، عنوان همان صفحه می‌آید. */
+  const SEO0 = document.querySelector('link[rel="canonical"]') ? { title: document.title, hash: location.hash } : null;
+  const setTitle = (t) => { document.title = SEO0 && location.hash === SEO0.hash ? SEO0.title : t; };
   function applySite() {
     const s = cfg.site;
     $$("[data-site]").forEach((el) => { if (s[el.dataset.site]) el.textContent = s[el.dataset.site]; });
-    document.title = `${s.name} | ${s.tagline}`;
+    setTitle(`${s.name} | ${s.tagline}`);
     if (s.about) $("#footAbout").textContent = s.about;
     if (cfg.version && $("#siteVer")) $("#siteVer").textContent = "v " + cfg.version.split("|")[0];
     const o = cfg.owner || {}, rows = [];
@@ -135,6 +139,7 @@ const App = (() => {
     const { path, params } = parseHash();
     const [page, arg] = path.split("/");
     document.body.dataset.page = page || "home";
+    if (page !== "s" || lastPath !== "s") setTitle(`${cfg.site.name} | ${cfg.site.tagline}`);   // صفحه‌های دارای عنوان خود، بعداً آن را می‌گذارند
     $$("[data-nav]").forEach((a) => a.classList.remove("is-on"));
     document.body.classList.remove("has-mcta");
     if (page === "s") {
@@ -864,7 +869,7 @@ const App = (() => {
       const r = await (await fetch("api/page?path=" + encodeURIComponent(path))).json();
       if (r.error) throw new Error(r.error);
       view().innerHTML = `<article class="wrap seo-page">${r.body}</article>`;
-      document.title = r.title;
+      setTitle(r.title);
     } catch {
       view().innerHTML = `<div class="wrap empty"><h3>این صفحه پیدا نشد</h3><a class="btn btn--ink" href="/">صفحهٔ اصلی</a></div>`;
     }
@@ -1607,7 +1612,7 @@ const App = (() => {
       focusBox(picked);
       if (picked) r.items = r.items.filter((l) => l.id !== picked.id);
       $("#sTitle").innerHTML = `${esc(titleOf())}<small>${fa(r.total)} آگهی</small>`;
-      document.title = `${titleOf()} | ${cfg.site.name}`;
+      setTitle(`${titleOf()} | ${cfg.site.name}`);
       $("#grid").innerHTML = r.owner_locked ? `<div class="ownlock"><b>🔥 ${fa(r.locked_more)} آگهی شخصی (مالک مستقیم) با این فیلترها پیدا شد</b><span>فیلتر «فقط آگهی‌های شخصی» ${FW("ویژهٔ مشترکان")} است؛ برای دیدن این آگهی‌ها قفل را باز کنید.</span><button type="button" class="btn btn--gold" data-pcard-sub>${FW("🔓 بازکردن قفل (اشتراک)")}</button></div>`
         : r.items.length || r.locked_more ? r.items.map((l) => UI.card(l)).join("") + (r.locked_more ? UI.lockCard(r.locked_more) : "")
         : `<div class="empty" style="grid-column:1/-1">${icon("search")}<h3>آگهی‌ای با این مشخصات نیست</h3><p>چند فیلتر را بردارید یا از دستیار بخواهید گزینه نزدیک پیدا کند.</p><a class="btn btn--ink" href="#/s?sort=score">نمایش همه</a></div>`;
@@ -2019,7 +2024,7 @@ const App = (() => {
     </article>
     <div class="mobile-cta"><button class="btn btn--line mcta__ic" id="adFavM" aria-label="ذخیره">${icon("heart")}</button><button class="btn btn--line mcta__ic" data-adshare aria-label="اشتراک‌گذاری یا پوستر">${icon("share")}</button>${gone ? "" : l.locked ? `<button class="btn btn--hot" id="divarBtnM">مشاهده آگهی اصلی</button>` : l.url ? `<a class="btn btn--hot" href="${esc(l.url)}" target="_blank" rel="noopener nofollow">مشاهده آگهی اصلی</a>` : ""}</div>`;
     document.body.classList.add("has-mcta");
-    document.title = `${l.title} | ${cfg.site.name}`;
+    setTitle(`${l.title} | ${cfg.site.name}`);
     const cc = UI.cityOf(l.city_key), pos = l.latlng_exact || !cc ? [l.lat, l.lng] : [cc.lat, cc.lng];
     if ($("#mini")) UI.whenMap($("#mini"), { center: pos, zoom: l.latlng_exact ? 14 : 12, wheel: false }, (mini) => L.circle(pos, { radius: l.latlng_exact ? 150 : 2200, color: "#e0531f", weight: 2, fillOpacity: 0.1, dashArray: l.latlng_exact ? null : "6 6" }).addTo(mini));
     $("#gal").addEventListener("click", (e) => { const b = e.target.closest("[data-img]"); if (b) lightbox(l, imgs.length ? Math.min(+b.dataset.img, imgs.length - 1) : +b.dataset.img); });
@@ -2473,6 +2478,8 @@ const App = (() => {
   /* ---------- روش ارزش‌گذاری ---------- */
   function methodPage() {
     const th = cfg.thresholds || {};
+    const next = view().querySelector(".seo-page .seo-next");   // «گام بعدی» ساختهٔ سرور، پس از رندر هم می‌ماند
+    if (next) setTimeout(() => $(".method")?.append(next));
     view().innerHTML = `<article class="section--tight"><div class="wrap method">
       <span class="kicker">روش ارزش‌گذاری</span>
       <h1>${esc(cfg.site.name)} هر آگهی را چطور با محلهٔ خودش می‌سنجد</h1>
