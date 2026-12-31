@@ -79,7 +79,10 @@ DEFAULT_SITE = {"name": "فرصت ملک", "tagline": "ارزش واقعی مل�
 # contact_mode: none = هیچ شماره‌ای نشان داده نمی‌شود؛ owner = فقط شمارهٔ آگهی‌های شخصی (مالک)؛ all = شمارهٔ هر آگهی‌دهنده
 DEFAULT_DISPLAY = {"contact_mode": "none", "show_address": True}
 # اطلاعاتی که فقط مالک سایت می‌تواند بدهد؛ تا خالی است، جمله یا سطر مربوط در سایت نمایش داده نمی‌شود
-DEFAULT_OWNER = {"support_url": "", "support_label": "", "legal_name": "", "refund_text": "", "enamad_url": ""}
+DEFAULT_OWNER = {"support_url": "", "support_label": "", "legal_name": "", "refund_text": "", "enamad_url": "",
+                 # نوار اعتماد پانویس و دادهٔ ساخت‌یافتهٔ سازمان (تلفن، ساعت پاسخ‌گویی، شبکه‌های اجتماعی)؛ خالی = نمایش داده نمی‌شود
+                 "phone": "", "hours": "", "instagram": "", "telegram": "", "bale": "", "eitaa": "", "aparat": "", "linkedin": ""}
+OWNER_SOCIAL = ("instagram", "telegram", "bale", "eitaa", "aparat", "linkedin")
 PUBLIC_DIRS = ("assets",)
 PUBLIC_FILES = ("index.html", "app.html", "sky.html", "account.html", "admin.html", "favicon.svg", "manifest.webmanifest")
 SESSIONS: dict[str, float] = {}
@@ -888,8 +891,8 @@ class Handler(BaseHTTPRequestHandler):
         data = target.read_bytes()
         if rel.endswith(".css"):
             data = min_css(data)
-        if rel == "app.html":
-            data = self.page_html(data)
+        if rel == "app.html":   # پوستهٔ برنامه بدون محتوای خودش: نمایه نشود، پیوندهایش دنبال شود
+            data = self.with_trust(self.page_html(data).decode()).replace("</head>", '  <meta name="robots" content="noindex, follow" />\n</head>', 1).encode()
         elif rel.endswith(".html"):
             data = self.versioned(data)
         if rel.endswith(".html"):
@@ -1182,10 +1185,15 @@ class Handler(BaseHTTPRequestHandler):
             d["contact_mode"] = disp["contact_mode"]
         return d
 
+    def with_trust(self, body: str) -> str:
+        """نوار اعتماد (تلفن، ساعت پاسخ‌گویی، شبکه‌های اجتماعی، نماد اعتماد) درست بالای سطر حقوقی پانویس؛ فقط اگر در پنل ثبت شده باشد."""
+        t = seo.trust_html(self.app)
+        return body.replace('<div class="foot__legal"', t + '\n      <div class="foot__legal"', 1) if t else body
+
     def render_page(self, p, url, pu):
         """صفحهٔ سئوی آماده (آگهی، محله، راهنما) با قالب app.html؛ برای آگهی، دادهٔ آن هم در صفحه گذاشته می‌شود."""
         tpl = self.page_html((ROOT / "app.html").read_bytes()).decode()
-        body = seo.render(tpl, p, VERSION)
+        body = self.with_trust(seo.render(tpl, p, VERSION))
         mad = re.fullmatch(r"/ad/([\w-]+)", url.path)
         if mad:
             # دادهٔ آگهی همراه خود صفحه می‌آید (یک رفت‌وبرگشت کمتر) و جای صفحه تا آماده شدن اسکلت خاکستری است، نه متن خام
@@ -1240,12 +1248,22 @@ class Handler(BaseHTTPRequestHandler):
             vid = seo.article_video(dict(ar) if ar else {}, "آسانسور ارزش")
             body = body.replace("<!--FM_ART_VIDEO-->", vid, 1)
         if page == "article":   # مقالهٔ تعاملی: پیوند متعارف و دادهٔ ساختاریافتهٔ مقاله
-            ld = json.dumps({"@context": "https://schema.org", "@type": "Article", "headline": "آسانسور ارزش: هر طبقه و هر جهت ساختمان چقدر می‌ارزد؟",
-                             "inLanguage": "fa-IR", "mainEntityOfPage": self.base_url() + url.path,
-                             "publisher": {"@type": "Organization", "name": "فرصت ملک"}}, ensure_ascii=False)
-            body = body.replace("</head>", f'  <link rel="canonical" href="{self.base_url()}{url.path}" />\n  <script type="application/ld+json">{ld}</script>\n</head>', 1)
-        if page == "sky":   # پیوند متعارف برای صفحهٔ قیمت محله‌ها
-            body = body.replace("</head>", f'  <link rel="canonical" href="{self.base_url()}/sky.html" />\n</head>', 1)
+            b = self.base_url()
+            art = {"@context": "https://schema.org", "@type": "Article", "headline": "آسانسور ارزش: هر طبقه و هر جهت ساختمان چقدر می‌ارزد؟",
+                   "inLanguage": "fa-IR", "mainEntityOfPage": b + url.path, "image": seo.og_image(b), "author": seo.pub(b), "publisher": seo.pub(b)}
+            if ar:
+                art["datePublished"] = time.strftime("%Y-%m-%d", time.gmtime(ar["created"]))
+                art["dateModified"] = time.strftime("%Y-%m-%d", time.gmtime(max(ar["updated"] or 0, seo.src_time("floors.html") or 0)))
+                if ar["summary"]:
+                    art["description"] = ar["summary"]
+            ld = "".join(f'  <script type="application/ld+json">{json.dumps(x, ensure_ascii=False)}</script>\n' for x in (seo.site_graph(self.app, b), art))
+            body = body.replace("</head>", f'  <link rel="canonical" href="{b}{url.path}" />\n{ld}</head>', 1)
+            body = seo.social_meta(body, b + url.path, "article")
+        if page == "sky":   # پیوند متعارف و گراف سازمان برای صفحهٔ قیمت محله‌ها
+            g = json.dumps(seo.site_graph(self.app, self.base_url()), ensure_ascii=False)
+            body = body.replace("</head>", f'  <link rel="canonical" href="{self.base_url()}/sky.html" />\n  <script type="application/ld+json">{g}</script>\n</head>', 1)
+            body = seo.social_meta(body, self.base_url() + "/sky.html")
+        body = self.with_trust(body)
         if sp:
             body = seo.render(body, {**sp, "hash": ""}, VERSION)
             fold = (f'<section class="seo-text" id="seoText"><div class="wrap"><details class="seo-fold"><summary>'
@@ -1749,6 +1767,12 @@ class Handler(BaseHTTPRequestHandler):
                 for k in ("support_url", "enamad_url"):
                     if o.get(k) and not re.match(r"^(https://|tel:|mailto:)", o[k]):
                         raise ValueError("پیوند باید با https:// یا tel: یا mailto: شروع شود")
+                for k in OWNER_SOCIAL:
+                    if o.get(k) and not o[k].startswith("https://"):
+                        raise ValueError("پیوند شبکه‌های اجتماعی باید با https:// شروع شود")
+                if o.get("phone") and not re.fullmatch(r"\+?[0-9][0-9 \-]{5,18}", o["phone"]):
+                    raise ValueError("شمارهٔ تلفن فقط رقم، فاصله، خط تیره و + اول")
+                sitepage.invalidate("home-html|")
                 s.set_setting("owner", {**DEFAULT_OWNER, **(s.get_setting("owner") or {}), **o})
             if data.get("new_password"):
                 if len(data["new_password"]) < 6:

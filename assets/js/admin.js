@@ -744,7 +744,11 @@
         <label class="field"><span>متن پیوند پشتیبانی</span><input class="input" id="o_support_label" value="${esc(S.owner.support_label)}"></label>
         <label class="field"><span>نام حقوقی و شناسه</span><input class="input" id="o_legal_name" value="${esc(S.owner.legal_name)}"></label>
         <label class="field"><span>پیوند نماد اعتماد الکترونیکی</span><input class="input input--ltr" id="o_enamad_url" value="${esc(S.owner.enamad_url)}"></label>
-      </div><label class="field" style="margin-top:12px"><span>سیاست بازگشت وجه (یک یا دو جمله)</span><textarea class="textarea" id="o_refund_text">${esc(S.owner.refund_text)}</textarea></label></div>
+        <label class="field"><span>تلفن پشتیبانی (در پانویس و دادهٔ گوگل)</span><input class="input input--ltr" id="o_phone" placeholder="021-12345678" value="${esc(S.owner.phone || "")}"></label>
+        <label class="field"><span>ساعت پاسخ‌گویی</span><input class="input" id="o_hours" placeholder="شنبه تا پنجشنبه، ۹ تا ۱۸" value="${esc(S.owner.hours || "")}"></label>
+        ${[["instagram", "اینستاگرام"], ["telegram", "تلگرام"], ["bale", "بله"], ["eitaa", "ایتا"], ["aparat", "آپارات"], ["linkedin", "لینکدین"]].map(([k, l]) =>
+          `<label class="field"><span>صفحهٔ ${l} (https://)</span><input class="input input--ltr" id="o_${k}" value="${esc(S.owner[k] || "")}"></label>`).join("")}
+      </div><p class="hint">تلفن، ساعت و شبکه‌های اجتماعی در نوار اعتماد پانویس همهٔ صفحه‌ها و در دادهٔ ساخت‌یافتهٔ سازمان (sameAs) برای گوگل می‌آیند.</p><label class="field" style="margin-top:12px"><span>سیاست بازگشت وجه (یک یا دو جمله)</span><textarea class="textarea" id="o_refund_text">${esc(S.owner.refund_text)}</textarea></label></div>
       <button class="btn btn--hot btn--lg">ذخیره</button></form>`;
     // ردیف‌های ویدیو: دست‌کم سه ردیف؛ پیوند تکی قدیمی هم به‌عنوان ردیف اول می‌آید
     const vlist = (s.videos && s.videos.length ? s.videos : s.video_url ? [{ url: s.video_url, on: true }] : []).slice();
@@ -768,8 +772,9 @@
       const data = Object.fromEntries(new FormData(e.target).entries());
       data.videos = $$("#vids .vrow").map((r) => ({ url: r.querySelector(".v_url").value.trim(), title: r.querySelector(".v_title").value.trim(), desc: r.querySelector(".v_desc").value.trim(), on: r.querySelector(".v_on").checked })).filter((v) => v.url);
       data.video_url = (data.videos.find((v) => v.on) || {}).url || "";   // سازگاری با نسخه‌های قبلی
-      const owner = Object.fromEntries(["support_url", "support_label", "legal_name", "enamad_url", "refund_text"].map((k) => [k, $("#o_" + k).value.trim()]));
-      ["support_url", "support_label", "legal_name", "enamad_url", "refund_text"].forEach((k) => delete data[k]);
+      const OK = ["support_url", "support_label", "legal_name", "enamad_url", "refund_text", "phone", "hours", "instagram", "telegram", "bale", "eitaa", "aparat", "linkedin"];
+      const owner = Object.fromEntries(OK.map((k) => [k, $("#o_" + k).value.trim()]));
+      OK.forEach((k) => delete data[k]);
       try { await api("admin/settings", { tiles: { street: $("#tileStreet").value.trim(), sat: $("#tileSat").value.trim() }, site: data, owner, display: { contact_mode: $("#contactMode").value, show_address: $("#showAddress").checked } }); toast("ذخیره شد"); S = await api("admin/state"); } catch (err) { toast(err.message); }
     });
   }
