@@ -141,6 +141,71 @@ def _site(app):
     return app.public_config()["site"]
 
 
+SOCIAL = (("instagram", "اینستاگرام"), ("telegram", "تلگرام"), ("bale", "بله"), ("eitaa", "ایتا"), ("aparat", "آپارات"), ("linkedin", "لینکدین"))
+
+
+def owner(app) -> dict:
+    """اطلاعات هویت و اعتماد که فقط مالک سایت در پنل می‌دهد؛ تا خالی است، هیچ‌جا نمایش داده یا در داده‌های ساخت‌یافته نوشته نمی‌شود."""
+    try:
+        return {k: (v or "").strip() for k, v in (app.store.get_setting("owner") or {}).items() if isinstance(v, str)}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def org_id(base) -> str:
+    return base + "/#org"
+
+
+def pub(base) -> dict:
+    """ارجاع به سازمان یکتای سایت (نویسنده و ناشر همهٔ صفحه‌ها)."""
+    return {"@id": org_id(base)}
+
+
+def og_image(base) -> str:
+    return base + "/assets/img/og.png"
+
+
+def site_graph(app, base) -> dict:
+    """گراف سراسری سازمان و وب‌سایت با شناسهٔ ثابت (@id)؛ روی همهٔ صفحه‌ها یکی است و بقیهٔ داده‌ها به آن ارجاع می‌دهند.
+    شبکه‌های اجتماعی، تلفن، ایمیل و نام حقوقی فقط اگر در پنل ثبت شده باشند (هیچ مقداری ساخته نمی‌شود)."""
+    site, o = _site(app), owner(app)
+    org = {"@type": "Organization", "@id": org_id(base), "name": site["name"], "url": base + "/",
+           "logo": {"@type": "ImageObject", "url": base + "/assets/img/icon-512.png", "width": 512, "height": 512},
+           "image": og_image(base), "description": "تحلیل مستقل قیمت آگهی‌های ملک، محله به محله",
+           "knowsAbout": ["قیمت مسکن", "ارزش‌گذاری ملک", "بازار اجاره", "پیش‌فروش ساختمان"], "areaServed": {"@type": "Country", "name": "ایران"}}
+    same = [o[k] for k, _ in SOCIAL if o.get(k, "").startswith("https://")]
+    if same:
+        org["sameAs"] = same
+    if o.get("legal_name"):
+        org["legalName"] = o["legal_name"]
+    cp = {}
+    if o.get("phone"):
+        org["telephone"] = cp["telephone"] = o["phone"]
+    if site.get("email"):
+        org["email"] = cp["email"] = site["email"]
+    if cp:
+        org["contactPoint"] = {"@type": "ContactPoint", "contactType": "customer support", "areaServed": "IR", "availableLanguage": "fa", **cp}
+    web = {"@type": "WebSite", "@id": base + "/#website", "url": base + "/", "name": site["name"], "inLanguage": "fa-IR",
+           "description": site.get("tagline") or site["name"], "publisher": pub(base)}
+    return {"@context": "https://schema.org", "@graph": [org, web]}
+
+
+def trust_html(app) -> str:
+    """نوار اعتماد پانویس: تلفن، ساعت پاسخ‌گویی، شبکه‌های اجتماعی و نماد اعتماد؛ فقط آنچه در پنل ثبت شده است."""
+    o, site = owner(app), _site(app)
+    bits = []
+    if o.get("phone"):
+        bits.append(f'<a href="tel:{ESC(re.sub(r"[^0-9+]", "", o["phone"]))}" dir="ltr">{ESC(o["phone"])}</a>')
+    if o.get("hours"):
+        bits.append(f"<span>پاسخ‌گویی: {ESC(o['hours'])}</span>")
+    if site.get("email"):
+        bits.append(f'<a href="mailto:{ESC(site["email"])}" dir="ltr">{ESC(site["email"])}</a>')
+    bits += [f'<a href="{ESC(o[k])}" rel="noopener me" target="_blank">{lbl}</a>' for k, lbl in SOCIAL if o.get(k, "").startswith("https://")]
+    if o.get("enamad_url") and o.get("legal_name"):
+        bits.append(f'<a href="{ESC(o["enamad_url"])}" rel="noopener" target="_blank">نماد اعتماد الکترونیکی</a>')
+    return f'<div class="foot-trust" aria-label="راه‌های ارتباط">{"".join(bits)}</div>' if bits else ""
+
+
 def _updated(store):
     v = store.get_setting("valuation_info") or {}
     return v.get("at") or int(time.time())
@@ -253,7 +318,8 @@ ABOUT_HTML = """<h1>دربارهٔ {name}</h1>
 <h2>چه کاری نمی‌کند؟</h2><p>{name} ملک نمی‌فروشد، کمیسیون نمی‌گیرد، قیمت تعیین نمی‌کند و به هیچ فروشنده یا مشاور املاکی وابسته نیست. رتبهٔ آگهی‌ها خریدنی نیست و هیچ انسانی آگهی‌ها را دستی امتیاز نمی‌دهد.</p>
 <h2>عددها از کجا می‌آیند؟</h2><p>همهٔ عددهای سایت از دادهٔ واقعی همان لحظه ساخته می‌شوند؛ اگر داده کافی نباشد، عددی نمایش داده نمی‌شود. روش کامل در صفحهٔ <a href="/method">روش ارزش‌گذاری</a> آمده است.</p>
 <h2>حریم خصوصی</h2><p>شمارهٔ تماس مالکان در صفحه‌های عمومی منتشر نمی‌شود. ورود با شمارهٔ موبایل فقط برای اشتراک و ذخیرهٔ تنظیمات است.</p>
-<h2>تماس</h2><p>پرسش، گزارش خطا یا پیشنهاد را از صفحهٔ <a href="/support">پشتیبانی</a> بفرستید.</p>"""
+<h2>پوشش داده</h2><p>هم‌اکنون __LISTINGS__ آگهی ملک در __CITIES__ شهر سنجیده شده و __OPPS__ فرصت شناسایی‌شده است؛ آخرین به‌روزرسانی داده: __UPDATED__.</p>
+<h2>تماس</h2><p>پرسش، گزارش خطا یا پیشنهاد را از صفحهٔ <a href="/support">پشتیبانی</a> بفرستید.</p>{contact}"""
 
 PRESALE_HTML = """<p class="seo-answer"><b>پاسخ کوتاه:</b> قیمت منصفانهٔ پیش‌فروش = قیمت همان واحد اگر نوساز و آماده بود در همان محله، منهای تخفیف معمول پیش‌فروش برای زمان باقی‌مانده تا تحویل. هرچه تحویل دورتر و ریسک پروژه بیشتر باشد، تخفیف منصفانه بزرگ‌تر است.</p>
 <h2>قیمت پیش‌فروش را با چه مقایسه کنیم؟</h2><p>با آپارتمان‌های نوساز و آمادهٔ همان محله با متراژ و امکانات مشابه، نه با میانهٔ قیمت کل محله که خانه‌های قدیمی را هم دارد. سپس تخفیف پیش‌فروش را در نظر بگیرید: پول شما تا تحویل در پروژه می‌ماند و ریسک تأخیر و تکمیل نشدن را می‌پذیرید.</p>
@@ -272,27 +338,41 @@ def method_page(app, base):
     crumbs = [("صفحهٔ اصلی", "/"), ("روش ارزش‌گذاری", "/method")]
     t = "روش ارزش‌گذاری: قیمت محله و فرصت چطور سنجیده می‌شود"
     ld = [_crumbs_ld(base, crumbs), {"@context": "https://schema.org", "@type": "TechArticle", "headline": t[:110], "inLanguage": "fa-IR",
-          "author": {"@type": "Organization", "name": site["name"]}, "publisher": {"@type": "Organization", "name": site["name"]},
+          "author": pub(base), "publisher": pub(base), "image": og_image(base),
           "dateModified": time.strftime("%Y-%m-%d", time.gmtime(_updated(app.store))), "mainEntityOfPage": base + "/method",
           "speakable": {"@type": "SpeakableSpecification", "cssSelector": [".seo-answer"]}}]
     return {"title": f"{t} | {site['name']}", "desc": "قیمت محلهٔ هر آگهی ملک چطور ساخته می‌شود، فرصت چه وقت اعلام می‌شود و چرا قیمت‌سازی، تبانی دلال‌ها و گزارش‌های رقیب اثر ندارد.",
-            "canonical": base + "/method", "body": _crumbs_html(crumbs) + METHOD_HTML, "ld": ld, "hash": "#/method", "kind": "content"}
+            "canonical": base + "/method", "body": _crumbs_html(crumbs) + METHOD_HTML + related_html(app, GUIDE_LINKS["method"], title="گام بعدی", city_guides=6),
+            "ld": ld, "hash": "#/method", "kind": "content"}
+
+
+def _contact_html(app) -> str:
+    o, site = owner(app), _site(app)
+    rows = []
+    if o.get("legal_name"):
+        rows.append(f"<li>{ESC(o['legal_name'])}</li>")
+    if o.get("phone"):
+        rows.append(f'<li>تلفن: <a href="tel:{ESC(re.sub(r"[^0-9+]", "", o["phone"]))}" dir="ltr">{ESC(o["phone"])}</a>{"، " + ESC(o["hours"]) if o.get("hours") else ""}</li>')
+    if site.get("email"):
+        rows.append(f'<li>ایمیل: <a href="mailto:{ESC(site["email"])}" dir="ltr">{ESC(site["email"])}</a></li>')
+    rows += [f'<li><a href="{ESC(o[k])}" rel="noopener me">{lbl}</a></li>' for k, lbl in SOCIAL if o.get(k, "").startswith("https://")]
+    return f"<ul>{''.join(rows)}</ul>" if rows else ""
 
 
 def about_page(app, base):
     site = _site(app)
     crumbs = [("صفحهٔ اصلی", "/"), ("دربارهٔ ما", "/about")]
     ld = [_crumbs_ld(base, crumbs), {"@context": "https://schema.org", "@type": "AboutPage", "name": f"دربارهٔ {site['name']}", "url": base + "/about",
-          "inLanguage": "fa-IR", "about": {"@type": "Organization", "name": site["name"], "url": base + "/"}}]
+          "inLanguage": "fa-IR", "about": pub(base), "isPartOf": {"@id": base + "/#website"}}]
     return {"title": f"دربارهٔ {site['name']}: تحلیل مستقل قیمت ملک", "desc": f"{site['name']} چه می‌کند، چه نمی‌کند و عددهایش از کجا می‌آیند.",
-            "canonical": base + "/about", "body": _crumbs_html(crumbs) + ABOUT_HTML.replace("{name}", ESC(site["name"])), "ld": ld,
+            "canonical": base + "/about", "body": _crumbs_html(crumbs) + ABOUT_HTML.replace("{name}", ESC(site["name"])).replace("{contact}", _contact_html(app)), "ld": ld,
             "hash": "#/p/about", "kind": "content"}
 
 
 def _dataset_ld(base, site, title, desc, url, place, c, st):
     t = _updated(st)
     return {"@context": "https://schema.org", "@type": "Dataset", "name": title, "description": desc, "url": url, "inLanguage": "fa-IR",
-            "creator": {"@type": "Organization", "name": site["name"], "url": base + "/"}, "isAccessibleForFree": True,
+            "creator": pub(base), "isAccessibleForFree": True,
             "dateModified": time.strftime("%Y-%m-%d", time.gmtime(t)),
             "temporalCoverage": time.strftime("%Y-%m-%d", time.gmtime(t - 90 * 86400)) + "/" + time.strftime("%Y-%m-%d", time.gmtime(t)),
             "spatialCoverage": {"@type": "Place", "name": place, "geo": {"@type": "GeoCoordinates", "latitude": c["lat"], "longitude": c["lng"]}},
@@ -318,15 +398,14 @@ def home(app, base):
             f'<p>{ESC(site["name"])} آگهی‌های عمومی ملک را شهر به شهر می‌خواند و هر آگهی را فقط با آگهی‌های مشابه همان محله، با در نظر گرفتن متراژ، سن بنا، طبقه، آسانسور، پارکینگ و سند می‌سنجد. فرصت‌های شناسایی‌شده رتبه‌بندی و قیمت‌های مشکوک جدا می‌شوند. آخرین به‌روزرسانی: {jdate(_updated(st))}.</p>'
             + (f'<h3>برترین فرصت‌های امروز</h3><ul>{top}</ul>' if top else "")
             + f'<details class="seo-more"><summary>همهٔ شهرها</summary>{"".join(provs)}</details>'
-            + (f'<h3>راهنماهای خرید</h3><ul class="seo-cols">{guides}<li><a href="/rahnama/kharid-melk">چک‌لیست خرید ملک</a></li><li><a href="/rahnama/ejare">چک‌لیست رهن و اجاره</a></li><li><a href="/rahnama/pish-forosh">راهنمای خرید پیش‌فروش</a></li><li><a href="/rahnama/gheymat-mahalle">قیمت هر متر محله را چطور به دست بیاوریم؟</a></li><li><a href="/method">روش ارزش‌گذاری</a></li><li><a href="/about">دربارهٔ {ESC(site["name"])}</a></li></ul>')
+            + (f'<h3>راهنماهای خرید</h3><ul class="seo-cols">{guides}<li><a href="/rahnama/kharid-melk">چک‌لیست خرید ملک</a></li><li><a href="/rahnama/ejare">چک‌لیست رهن و اجاره</a></li><li><a href="/rahnama/pish-forosh">راهنمای خرید پیش‌فروش</a></li><li><a href="/rahnama/gheymat-mahalle">قیمت هر متر محله را چطور به دست بیاوریم؟</a></li><li><a href="/method">روش ارزش‌گذاری</a></li><li><a href="/rahnama">همهٔ راهنماها</a></li><li><a href="/about">دربارهٔ {ESC(site["name"])}</a></li></ul>')
             + home_faq_html
             + (f'<h3>مقاله‌ها</h3><ul>{arts}</ul>' if arts else ""))
     title = f'{site["name"]} | ارزش واقعی ملک، محله به محله'
     desc = ("آگهی‌های ملک شهرهای ایران، محله به محله با قیمت منصفانهٔ هر محله سنجیده می‌شوند؛ آپارتمان، ویلا و زمینِ فرصت را "
             "برای خرید و اجاره پیش از بقیه پیدا کنید.")
-    ld = [{"@context": "https://schema.org", "@type": "WebSite", "name": site["name"], "url": base + "/", "inLanguage": "fa-IR", "description": desc},
-          {"@context": "https://schema.org", "@type": "Organization", "name": site["name"], "url": base + "/", "logo": base + "/assets/img/icon-512.png",
-           "description": "تحلیل مستقل قیمت آگهی‌های ملک، محله به محله", "knowsAbout": ["قیمت مسکن", "ارزش‌گذاری ملک", "بازار اجاره", "پیش‌فروش ساختمان"]}]
+    ld = [{"@context": "https://schema.org", "@type": "WebPage", "@id": base + "/#webpage", "url": base + "/", "name": title, "description": desc,
+           "inLanguage": "fa-IR", "isPartOf": {"@id": base + "/#website"}, "about": pub(base)}]
     if home_faq_ld:
         ld.append(home_faq_ld)
     return {"title": title, "desc": desc, "canonical": base + "/", "body": body, "ld": ld, "hash": "", "kind": "supplement"}
@@ -378,11 +457,11 @@ def city(app, base, key):
             + (f'<h3>محله‌های {ESC(name)}</h3><ul class="seo-cols">' + "".join(
                 f'<li><a href="{city_path(key, d["name"])}">ملک {ESC(d["name"])}</a> ({fa(d["n"])} آگهی{"، " + fa(d["opp"]) + " فرصت" if d["opp"] else ""})</li>'
                 for d in dists[:80]) + "</ul>" if dists else "")
-            + (f'<p><a href="{guide_path(key)}">راهنمای خرید ملک در {ESC(name)}: بهترین محله‌ها، قیمت‌ها و فرصت‌ها</a></p>' if o["valid"] else "")
+            + related_html(app, ("melk-arzan", "gheymat-mahalle", "kharid-melk", "ejare", "method"), city_key=key, title=f"راهنماها و مقاله‌های ملک {name}")
             + (f'<h3>شهرهای نزدیک</h3><ul class="seo-cols">' + "".join(f'<li><a href="{city_path(x["key"])}">ملک {ESC(x["name"])}</a></li>' for x in near) + "</ul>" if near else "")
             + faq_html)
     ld = [_crumbs_ld(base, crumbs),
-          {"@context": "https://schema.org", "@type": "WebPage", "name": title, "url": base + city_path(key), "inLanguage": "fa-IR",
+          {"@context": "https://schema.org", "@type": "WebPage", "name": title, "url": base + city_path(key), "inLanguage": "fa-IR", "isPartOf": {"@id": base + "/#website"},
            "dateModified": time.strftime("%Y-%m-%d", time.gmtime(_updated(st))),
            "speakable": {"@type": "SpeakableSpecification", "cssSelector": [".seo-answer", "#seoText details p"]},
            "about": {"@type": "Place", "name": name, "geo": {"@type": "GeoCoordinates", "latitude": c["lat"], "longitude": c["lng"]},
@@ -442,9 +521,10 @@ def district(app, base, key, dname):
             + "".join(f"<p>{ESC(p)}</p>" for p in ps)
             + (f'<h3>آگهی‌ها و فرصت‌های {ESC(dname)}</h3><ul>{"".join(_li(l) for l in rows)}</ul>' if rows else "")
             + (f'<h3>محله‌های هم‌قیمت در {ESC(name)}</h3><ul class="seo-cols">' + "".join(f'<li><a href="{city_path(key, d["name"])}">ملک {ESC(d["name"])}</a></li>' for d in sib) + "</ul>" if sib else "")
-            + f'<p><a href="{city_path(key)}">همهٔ محله‌ها و بازار ملک {ESC(name)}</a></p>' + faq_html)
+            + f'<p><a href="{city_path(key)}">همهٔ محله‌ها و بازار ملک {ESC(name)}</a></p>'
+            + related_html(app, ("gheymat-mahalle", "melk-arzan", "kharid-melk"), city_key=key, title="راهنماهای مرتبط") + faq_html)
     ld = [_crumbs_ld(base, crumbs),
-          {"@context": "https://schema.org", "@type": "WebPage", "name": title, "url": base + city_path(key, dname), "inLanguage": "fa-IR",
+          {"@context": "https://schema.org", "@type": "WebPage", "name": title, "url": base + city_path(key, dname), "inLanguage": "fa-IR", "isPartOf": {"@id": base + "/#website"},
            "dateModified": time.strftime("%Y-%m-%d", time.gmtime(_updated(st))),
            "about": {"@type": "Place", "name": f"{dname}، {name}", "containedInPlace": {"@type": "City", "name": name}}}]
     if rows:
@@ -484,7 +564,9 @@ def ad(app, base, lid):
     body = (_crumbs_html(crumbs) + f'<h2>{ESC(t_clean)}</h2>{status}'
             + (f'<img src="{ESC(img)}" alt="{ESC(t_clean + "، " + loc)}" loading="lazy" width="640" height="420" class="seo-img">' if img else "")
             + f'<p>{ESC(desc)}</p>{claim_txt}'
-            + (f'<h3>آگهی‌های دیگر {ESC(l["district"])}</h3><ul>{"".join(_li(x) for x in sim)}</ul>' if sim else ""))
+            + (f'<h3>آگهی‌های دیگر {ESC(l["district"])}</h3><ul>{"".join(_li(x) for x in sim)}</ul>' if sim else "")
+            + related_html(app, (("pish-forosh",) if l.get("presale") else ("ejare",) if l.get("deal") in ("rent", "daily") else ("kharid-melk",))
+                           + ("gheymat-mahalle", "method"), city_key=l.get("city_key"), title="پیش از تصمیم"))
     item = {"@context": "https://schema.org", "@type": "RealEstateListing", "name": t_clean, "url": f"{base}/ad/{lid}",
             "description": desc, "inLanguage": "fa-IR"}
     if l.get("posted_at") or l.get("first_seen"):
@@ -519,17 +601,19 @@ def guide_city(app, base, key):
     paras = _city_paragraphs(name, rep, market_report(st, key, "rent", "apartment"))
     title = f"راهنمای خرید آپارتمان در {name}: بهترین محله‌ها، قیمت هر متر و فرصت‌ها | {site['name']}"
     desc = f"کدام محلهٔ {name} برای خرید آپارتمان مناسب‌تر است؟ قیمت هر متر همهٔ محله‌ها، بودجه‌های رایج و فرصت‌های شناسایی‌شده، از {fa(o['valid'])} آگهی معتبر."
-    crumbs = [("صفحهٔ اصلی", "/"), (f"ملک {name}", city_path(key)), ("راهنمای خرید", guide_path(key))]
+    crumbs = [("صفحهٔ اصلی", "/"), ("راهنماها", "/rahnama"), (f"راهنمای خرید ملک در {name}", guide_path(key))]
     body = (_crumbs_html(crumbs) + f'<h1>راهنمای خرید آپارتمان در {ESC(name)}</h1><p class="seo-upd">آخرین به‌روزرسانی: {jdate(_updated(st))}؛ از {fa(o["valid"])} آگهی معتبر</p>'
             + "".join(f"<p>{ESC(p)}</p>" for p in paras)
             + (f'<h2>قیمت هر متر آپارتمان در محله‌های {ESC(name)} (از ارزان به گران)</h2><div class="tbl-scroll"><table class="tbl"><thead><tr><th>محله</th><th>میانهٔ هر متر</th><th>میانهٔ قیمت کل</th><th>آگهی</th><th>فرصت</th></tr></thead><tbody>{rows_ppm}</tbody></table></div>' if rows_ppm else "")
             + (f"<h2>با چه بودجه‌ای چند آگهی هست؟</h2><ul>{bud}</ul>" if bud else "")
             + f'<h2>پیش از خرید در {ESC(name)}</h2>' + CHECKLIST_BUY
             + f'<p><a href="{city_path(key)}">آگهی‌ها و فرصت‌های امروز {ESC(name)}</a> · <a href="/rahnama/kharid-melk">چک‌لیست کامل خرید ملک</a></p>'
+            + related_html(app, ("melk-arzan", "gheymat-mahalle", "pish-forosh"), title="راهنمای شهرهای نزدیک و راهنماهای مرتبط", city_guides=6, near=True)
+            + "".join(f'<p><a href="/maghale/{ESC(a["slug"])}">{ESC(a["title"])}</a></p>' for a in _city_articles(st, key, 4))
             + f'<p class="seo-note">عددها میانهٔ قیمت پیشنهادی آگهی‌های معتبرند، نه قیمت معامله‌شده یا کارشناسی، و با هر به‌روزرسانی داده تغییر می‌کنند.</p>')
     ld = [_crumbs_ld(base, crumbs), {"@context": "https://schema.org", "@type": "Article", "headline": title[:110], "inLanguage": "fa-IR",
-          "dateModified": time.strftime("%Y-%m-%d", time.gmtime(_updated(st))), "author": {"@type": "Organization", "name": site["name"]},
-          "publisher": {"@type": "Organization", "name": site["name"]}, "mainEntityOfPage": base + guide_path(key)}]
+          "dateModified": time.strftime("%Y-%m-%d", time.gmtime(_updated(st))), "author": pub(base),
+          "publisher": pub(base), "image": og_image(base), "mainEntityOfPage": base + guide_path(key)}]
     return {"title": title, "desc": desc, "canonical": base + guide_path(key), "body": body, "ld": ld, "hash": "#/p" + guide_path(key), "kind": "content"}
 
 
@@ -618,10 +702,11 @@ def guide_static(app, base, slug):
         return None
     site = _site(app)
     t, d, fn = g
-    crumbs = [("صفحهٔ اصلی", "/"), ("راهنما", "/rahnama/" + slug)]
-    body = _crumbs_html(crumbs) + f"<h1>{ESC(t)}</h1>" + fn(site)
+    crumbs = [("صفحهٔ اصلی", "/"), ("راهنماها", "/rahnama"), (t, "/rahnama/" + slug)]
+    body = (_crumbs_html(crumbs) + f"<h1>{ESC(t)}</h1>" + fn(site)
+            + related_html(app, GUIDE_LINKS.get(slug, ()), title="گام بعدی", city_guides=6))
     ld = [_crumbs_ld(base, crumbs), {"@context": "https://schema.org", "@type": "Article", "headline": t[:110], "inLanguage": "fa-IR",
-          "author": {"@type": "Organization", "name": site["name"]}, "publisher": {"@type": "Organization", "name": site["name"]},
+          "author": pub(base), "publisher": pub(base), "image": og_image(base),
           "mainEntityOfPage": base + "/rahnama/" + slug}]
     if slug == "gheymat-mahalle":
         ld += _price_guide_ld(site, base)
@@ -699,14 +784,18 @@ def article(app, base, slug):
     a = dict(r)
     crumbs = [("صفحهٔ اصلی", "/"), ("مقاله‌ها", "/maghale"), (a["title"], "/maghale/" + urllib.parse.quote(slug))]
     c = catalog.CITY_BY_KEY.get(a.get("city_key") or "")
+    others = [x for x in articles_list(st, 5) if x["slug"] != slug][:3]
     # آمار زندهٔ بازار در لحظهٔ مطالعه؛ با هر به‌روزرسانی داده خودکار عوض می‌شود
     live = ('<aside class="seo-live"><b>آمار زندهٔ بازار</b><p>هم‌اکنون __LISTINGS__ آگهی ملک در __CITIES__ شهر سنجیده شده و __OPPS__ فرصت شناسایی‌شده است؛ '
             'آخرین به‌روزرسانی داده: __UPDATED__. <a href="/#/s?sort=score&opp=1">دیدن فرصت‌ها</a> · <a href="/#/market">بازار محله‌ها</a></p></aside>')
     body = _fill(app, _crumbs_html(crumbs) + f'<h1>{ESC(a["title"])}</h1><p class="seo-upd">به‌روزرسانی: __UPDATED__</p>' + article_video(a, a["title"]) + live
-            + render_body(a["body"]) + (f'<p><a href="{city_path(c["key"])}">آگهی‌ها و فرصت‌های امروز {ESC(c["name"])}</a></p>' if c else ""))
+            + render_body(a["body"]) + (f'<p><a href="{city_path(c["key"])}">آگهی‌ها و فرصت‌های امروز {ESC(c["name"])}</a></p>' if c else "")
+            + related_html(app, ("melk-arzan", "gheymat-mahalle", "kharid-melk"), city_key=a.get("city_key"), title="بیشتر بخوانید",
+                           exclude_article=slug, city_guides=0 if c else 4)
+            + ("<h3>مقاله‌های دیگر</h3><ul>" + "".join(f'<li><a href="/maghale/{ESC(x["slug"])}">{ESC(x["title"])}</a></li>' for x in others) + "</ul>" if others else ""))
     ld = [_crumbs_ld(base, crumbs), {"@context": "https://schema.org", "@type": "Article", "headline": a["title"][:110], "inLanguage": "fa-IR",
           "datePublished": time.strftime("%Y-%m-%d", time.gmtime(a["created"])), "dateModified": time.strftime("%Y-%m-%d", time.gmtime(max(a["updated"], _updated(st) or 0))),
-          "author": {"@type": "Organization", "name": site["name"]}, "publisher": {"@type": "Organization", "name": site["name"]},
+          "author": pub(base), "publisher": pub(base), "image": og_image(base),
           "mainEntityOfPage": base + "/maghale/" + urllib.parse.quote(slug), "description": a.get("summary") or ""}]
     return {"title": f"{a['title']} | {site['name']}", "desc": (a.get("summary") or a["title"])[:300],
             "canonical": base + "/maghale/" + urllib.parse.quote(slug), "body": body, "ld": ld,
@@ -731,10 +820,104 @@ def article_index(app, base):
     crumbs = [("صفحهٔ اصلی", "/"), ("مقاله‌ها", "/maghale")]
     body = (_crumbs_html(crumbs) + "<h1>مقاله‌ها و راهنماها</h1>"
             + ("<ul>" + "".join(f'<li><a href="/maghale/{ESC(a["slug"])}">{ESC(a["title"])}</a>{" — " + ESC(a["summary"]) if a.get("summary") else ""}</li>' for a in arts) + "</ul>" if arts else "<p>به‌زودی.</p>")
-            + '<h2>راهنماها</h2><ul><li><a href="/rahnama/kharid-melk">چک‌لیست خرید ملک</a></li><li><a href="/rahnama/ejare">چک‌لیست رهن و اجاره</a></li></ul>')
+            + "<h2>راهنماها</h2><ul>" + "".join(f'<li><a href="{guide_url(g)}">{ESC(guide_title(g))}</a></li>' for g in (*STATIC_GUIDES, "method"))
+            + '<li><a href="/rahnama">همهٔ راهنماها و راهنمای خرید شهرها</a></li></ul>')
     return {"title": f"مقاله‌ها و راهنماهای خرید و اجارهٔ ملک | {site['name']}", "desc": "مقاله‌ها و راهنماهای خرید، رهن و اجارهٔ ملک و قیمت محله‌ها.",
             "canonical": base + "/maghale", "body": body, "ld": [_crumbs_ld(base, crumbs)], "hash": "#/p/maghale", "kind": "content",
             "noindex": not arts}
+
+
+# ---------------------------------------------------------------- خوشهٔ موضوعی (پیوند داخلی)
+# یک نقشهٔ واحد: هر راهنما به کدام راهنماهای دیگر می‌رسد؛ صفحه‌های شهر، محله، آگهی و مقاله از همین نقشه پیوند می‌گیرند
+GUIDE_LINKS = {
+    "melk-arzan": ("gheymat-mahalle", "kharid-melk", "pish-forosh", "method"),
+    "gheymat-mahalle": ("melk-arzan", "kharid-melk", "ejare", "method"),
+    "kharid-melk": ("gheymat-mahalle", "melk-arzan", "pish-forosh", "method"),
+    "ejare": ("gheymat-mahalle", "kharid-melk", "melk-arzan"),
+    "pish-forosh": ("kharid-melk", "gheymat-mahalle", "melk-arzan", "method"),
+    "method": ("gheymat-mahalle", "melk-arzan", "kharid-melk"),
+}
+
+
+def guide_url(slug) -> str:
+    return "/method" if slug == "method" else "/rahnama/" + slug
+
+
+def guide_title(slug) -> str:
+    return "روش ارزش‌گذاری: قیمت محله و فرصت چطور سنجیده می‌شود" if slug == "method" else STATIC_GUIDES[slug][0]
+
+
+def _city_guides(st, limit=6, near_to=None, exclude=None):
+    """شهرهایی که راهنمای خرید دارند (دست‌کم ۲۰ آگهی)؛ پرآگهی‌ترین‌ها یا نزدیک‌ترین‌ها به یک شهر."""
+    counts = _counts(st)
+    cs = [c for c in catalog.CITIES if counts.get(c["key"], 0) >= 20 and c["key"] != exclude]
+    cs.sort(key=(lambda c: _km(near_to, c)) if near_to else (lambda c: -counts[c["key"]]))
+    return cs[:limit]
+
+
+def _city_articles(st, key, limit=4, exclude=None):
+    if not key:
+        return []
+    return [dict(r) for r in st.q("SELECT slug, title FROM articles WHERE published=1 AND city_key=? AND slug!=? ORDER BY updated DESC LIMIT ?",
+                                  (key, exclude or "", limit))]
+
+
+def related_html(app, slugs=(), city_key=None, title="گام بعدی", exclude_article=None, city_guides=0, near=False):
+    """بلوک «گام بعدی»: راهنماهای هم‌موضوع، راهنمای خرید و مقاله‌های همان شهر و راهنمای شهرهای دیگر."""
+    st = app.store
+    items = []
+    c = catalog.CITY_BY_KEY.get(city_key or "")
+    if c and _counts(st).get(c["key"], 0) >= 20:
+        items.append((f"راهنمای خرید آپارتمان در {c['name']}", guide_path(c["key"])))
+    items += [(a["title"], "/maghale/" + urllib.parse.quote(a["slug"])) for a in _city_articles(st, city_key, 4, exclude_article)]
+    items += [(guide_title(g), guide_url(g)) for g in slugs]
+    if city_guides:
+        items += [(f"راهنمای خرید ملک در {x['name']}", guide_path(x["key"]))
+                  for x in _city_guides(st, city_guides, near_to=c if near and c else None, exclude=city_key)]
+    seen, lis = set(), []
+    for t, u in items:
+        if u not in seen:
+            seen.add(u)
+            lis.append(f'<li><a href="{ESC(u)}">{ESC(t)}</a></li>')
+    lis.append('<li><a href="/rahnama">همهٔ راهنماها</a></li>')
+    return f'<h3>{ESC(title)}</h3><ul class="seo-cols">{"".join(lis)}</ul>'
+
+
+def guides_hub(app, base):
+    """صفحهٔ مادر راهنماها: همهٔ راهنماهای موضوعی، راهنمای خرید شهرها و مقاله‌ها در یک جا."""
+    st, site = app.store, _site(app)
+    crumbs = [("صفحهٔ اصلی", "/"), ("راهنماها", "/rahnama")]
+    topics = [(guide_title(g), guide_url(g), STATIC_GUIDES[g][1]) for g in STATIC_GUIDES] + [(guide_title("method"), "/method", "قیمت محلهٔ هر آگهی چطور ساخته می‌شود و فرصت چه وقت اعلام می‌شود.")]
+    cities = _city_guides(st, 200)
+    arts = articles_list(st, 30)
+    body = (_crumbs_html(crumbs) + "<h1>راهنماهای خرید، رهن و اجارهٔ ملک</h1>"
+            + f'<p class="seo-answer"><b>پاسخ کوتاه:</b> راهنماهای {ESC(site["name"])} سه دسته‌اند: راهنماهای موضوعی (پیدا کردن ملک زیر قیمت، محاسبهٔ قیمت هر متر محله، چک‌لیست خرید و اجاره، پیش‌فروش)، '
+              "راهنمای خرید آپارتمان هر شهر با قیمت هر متر همهٔ محله‌ها، و مقاله‌ها. عددهای راهنمای شهرها از آگهی‌های معتبر همان لحظه ساخته می‌شوند.</p>"
+            + "<h2>راهنماهای موضوعی</h2><ul>" + "".join(f'<li><a href="{ESC(u)}">{ESC(t)}</a> — {ESC(d)}</li>' for t, u, d in topics) + "</ul>"
+            + (f'<h2>راهنمای خرید آپارتمان در شهرها</h2><ul class="seo-cols">' + "".join(
+                f'<li><a href="{guide_path(c["key"])}">راهنمای خرید ملک در {ESC(c["name"])}</a></li>' for c in cities) + "</ul>" if cities else "")
+            + (f'<h2>مقاله‌ها</h2><ul>' + "".join(f'<li><a href="/maghale/{ESC(a["slug"])}">{ESC(a["title"])}</a></li>' for a in arts) + "</ul>" if arts else ""))
+    items = [u for _, u, _ in topics] + [guide_path(c["key"]) for c in cities] + ["/maghale/" + urllib.parse.quote(a["slug"]) for a in arts]
+    ld = [_crumbs_ld(base, crumbs),
+          {"@context": "https://schema.org", "@type": "CollectionPage", "name": "راهنماهای خرید، رهن و اجارهٔ ملک", "url": base + "/rahnama",
+           "inLanguage": "fa-IR", "isPartOf": {"@id": base + "/#website"}, "publisher": pub(base),
+           "mainEntity": {"@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "url": base + u} for i, u in enumerate(items)]}}]
+    return {"title": f"راهنماهای خرید، رهن و اجارهٔ ملک: قیمت هر متر محله‌ها و چک‌لیست‌ها | {site['name']}",
+            "desc": "همهٔ راهنماهای خرید و اجارهٔ ملک در یک جا: پیدا کردن ملک زیر قیمت بازار، قیمت هر متر محله، چک‌لیست قرارداد، پیش‌فروش و راهنمای خرید آپارتمان در هر شهر.",
+            "canonical": base + "/rahnama", "body": body, "ld": ld, "hash": "#/p/rahnama", "kind": "content"}
+
+
+def faq_page(app, base):
+    """پرسش‌های پرتکرار: همان پرسش‌وپاسخ‌های صفحهٔ اصلی و پرسش‌های قیمت محله، با FAQPage."""
+    site = _site(app)
+    crumbs = [("صفحهٔ اصلی", "/"), ("پرسش‌های پرتکرار", "/faq")]
+    qa = [(q, a.replace(" راهنمای کامل: /rahnama/melk-arzan", "")) for q, a in HOME_FAQ(site["name"])] + [(q, a.replace("{name}", site["name"])) for q, a in PRICE_QA]
+    faq_html, faq_ld = _faq(qa)
+    body = (_crumbs_html(crumbs) + f"<h2>پرسش‌های پرتکرار دربارهٔ {ESC(site['name'])}</h2>" + faq_html
+            + related_html(app, ("melk-arzan", "gheymat-mahalle", "kharid-melk", "method"), title="راهنماهای مرتبط"))
+    return {"title": f"پرسش‌های پرتکرار: قیمت محله، فرصت و دقت برآوردها | {site['name']}",
+            "desc": "پاسخ پرسش‌های پرتکرار دربارهٔ تشخیص فرصت، قیمت هر متر محله، قیمت منصفانهٔ آگهی، پیش‌فروش و به‌روزرسانی داده‌ها.",
+            "canonical": base + "/faq", "body": body, "ld": [_crumbs_ld(base, crumbs), faq_ld], "hash": "#/faq", "kind": "supplement"}
 
 
 STATIC_PAGES = {
@@ -764,7 +947,7 @@ def page(app, base, path):
         return p
     if p:
         p["title"], p["desc"], p["body"] = _fill(app, p["title"]), _fill(app, p["desc"]), _fill(app, p["body"])
-        p["ld"] = json.loads(_fill(app, json.dumps(p["ld"], ensure_ascii=False)))
+        p["ld"] = [site_graph(app, base)] + json.loads(_fill(app, json.dumps(p["ld"], ensure_ascii=False)))
     return p
 
 
@@ -782,6 +965,8 @@ def _page(app, base, path):
     m = re.fullmatch(r"/ad/([\w-]+)", path)
     if m:
         return ad(app, base, m.group(1))
+    if path == "/rahnama":
+        return guides_hub(app, base)
     m = re.fullmatch(r"/rahnama/([a-z_-]+)", path)
     if m:
         return guide_static(app, base, m.group(1)) or guide_city(app, base, m.group(1))
@@ -794,23 +979,46 @@ def _page(app, base, path):
         return method_page(app, base)
     if path == "/about":
         return about_page(app, base)
+    if path == "/faq":
+        return faq_page(app, base)
     if path in STATIC_PAGES:
         t, h = STATIC_PAGES[path]
         site = _site(app)
-        return {"title": f"{t} | {site['name']}", "desc": t, "canonical": base + path, "body": f"<h2>{ESC(t)}</h2>", "ld": [], "hash": h,
-                "kind": "supplement"}
+        # صفحهٔ برنامه بدون متن خودش (مثل پشتیبانی): نمایه نمی‌شود تا صفحهٔ کم‌محتوا در نتایج نیاید
+        return {"title": f"{t} | {site['name']}", "desc": f"{t} {site['name']}: پرسش، گزارش خطا یا پیشنهاد دربارهٔ تحلیل قیمت آگهی‌های ملک.",
+                "canonical": base + path, "body": f"<h2>{ESC(t)}</h2>", "ld": [], "hash": h, "kind": "supplement", "noindex": True}
     return None
+
+
+def social_meta(html_text: str, url: str, kind: str = "website") -> str:
+    """صفحه‌های جدا (آسمان، آسانسور ارزش): سربرگ‌های og و twitter کامل با نشانی مطلق، از عنوان و توضیح خود صفحه."""
+    t = re.search(r"<title>(.*?)</title>", html_text, re.S)
+    d = re.search(r'<meta name="description" content="([^"]*)"', html_text)
+    title, desc = (t.group(1).strip() if t else ""), (d.group(1) if d else "")
+    host = url.split("/", 3)[0] + "//" + url.split("/", 3)[2]
+    img = host + "/assets/img/og.png"
+    tags = (f'<meta property="og:type" content="{kind}" />\n  <meta property="og:locale" content="fa_IR" />\n  <meta property="og:site_name" content="فرصت ملک" />\n'
+            f'  <meta property="og:title" content="{title}" />\n  <meta property="og:description" content="{desc}" />\n  <meta property="og:url" content="{ESC(url)}" />\n'
+            f'  <meta property="og:image" content="{img}" />\n  <meta property="og:image:width" content="1200" />\n  <meta property="og:image:height" content="630" />\n'
+            f'  <meta property="og:image:alt" content="{title}" />\n  <meta name="twitter:card" content="summary_large_image" />\n'
+            f'  <meta name="twitter:title" content="{title}" />\n  <meta name="twitter:description" content="{desc}" />\n  <meta name="twitter:image" content="{img}" />\n')
+    out = re.sub(r'[ \t]*<meta (?:property="og:[^"]*"|name="twitter:[^"]*")[^>]*>\n?', "", html_text)
+    return out.replace("</head>", "  " + tags + "</head>", 1)
 
 
 def render(template: str, p: dict, version_tag: str) -> str:
     """index.html را با سربرگ و محتوای ازپیش‌ساخته برای همین نشانی پر می‌کند."""
+    img = p.get("image") or p["canonical"].split("/", 3)[0] + "//" + p["canonical"].split("/", 3)[2] + "/assets/img/og.png"
     head = (f'<link rel="canonical" href="{ESC(p["canonical"])}" />\n'
             f'  <meta property="og:type" content="{"article" if p.get("kind") == "content" else "website"}" />\n  <meta property="og:locale" content="fa_IR" />\n'
             f'  <meta property="og:site_name" content="فرصت ملک" />\n'
             f'  <meta property="og:title" content="{ESC(p["title"])}" />\n  <meta property="og:description" content="{ESC(p["desc"])}" />\n'
             f'  <meta property="og:url" content="{ESC(p["canonical"])}" />\n'
-            f'  <meta property="og:image" content="{ESC(p.get("image") or p["canonical"].split("/", 3)[0] + "//" + p["canonical"].split("/", 3)[2] + "/assets/img/og.png")}" />\n'
+            f'  <meta property="og:image" content="{ESC(img)}" />\n  <meta property="og:image:alt" content="{ESC(p["title"])}" />\n'
+            + ('  <meta property="og:image:width" content="1200" />\n  <meta property="og:image:height" content="630" />\n' if not p.get("image") else "")
             + '  <meta name="twitter:card" content="summary_large_image" />\n'
+            + f'  <meta name="twitter:title" content="{ESC(p["title"])}" />\n  <meta name="twitter:description" content="{ESC(p["desc"])}" />\n'
+            + f'  <meta name="twitter:image" content="{ESC(img)}" />\n'
             + ('  <meta name="robots" content="noindex, follow" />\n' if p.get("noindex") else '  <meta name="robots" content="index, follow, max-image-preview:large" />\n')
             + "".join(f'  <script type="application/ld+json">{json.dumps(x, ensure_ascii=False)}</script>\n' for x in p["ld"])
             + (f'  <script>if(!location.hash)history.replaceState(null,"","/{p["hash"]}");</script>\n' if p.get("hash") else "")
@@ -835,7 +1043,7 @@ HEAVY_BOTS = ["AhrefsBot", "SemrushBot", "MJ12bot", "DotBot", "BLEXBot", "PetalB
 
 
 def robots(base) -> str:
-    rules = "Allow: /\nDisallow: /api/\nDisallow: /admin.html\nDisallow: /img\nDisallow: /pay/\n"
+    rules = "Allow: /\nDisallow: /api/\nDisallow: /admin.html\nDisallow: /account.html\nDisallow: /img\nDisallow: /pay/\n"
     out = "# موتورهای جست‌وجو و دستیارهای هوش مصنوعی خوش‌آمدند؛ خلاصهٔ سایت برای مدل‌های زبانی: " + base + "/llms.txt\n\n"
     out += "User-agent: *\n" + rules + "\n"
     out += "".join(f"User-agent: {b}\n" for b in AI_BOTS) + rules + "\n"
@@ -859,6 +1067,7 @@ def llms(app, base, full=False) -> str:
          "## صفحه‌های اصلی", "",
          f"- [روش ارزش‌گذاری]({base}/method): قیمت محله، فرصت، ضد قیمت‌سازی و تبانی، پیش‌فروش، سنجش دقت",
          f"- [دربارهٔ {site['name']}]({base}/about): استقلال، منبع عددها، حریم خصوصی",
+         f"- [همهٔ راهنماها]({base}/rahnama): راهنماهای موضوعی و راهنمای خرید آپارتمان هر شهر",
          f"- [چک‌لیست خرید ملک]({base}/rahnama/kharid-melk)", f"- [چک‌لیست رهن و اجاره]({base}/rahnama/ejare)",
          f"- [راهنمای خرید پیش‌فروش]({base}/rahnama/pish-forosh)", f"- [پرسش‌های پرتکرار]({base}/faq)",
          f"- [چطور ملک ارزان پیدا کنیم؟]({base}/rahnama/melk-arzan): پیدا کردن آپارتمان، ویلا و زمین زیر قیمت بازار با مقایسه با محلهٔ خود ملک",
@@ -897,6 +1106,30 @@ SITEMAP_PARTS = ("pages", "places", "ads")
 SITEMAP_ADS = 5000   # آگهی‌ها عمر کوتاه دارند: فقط فرصت‌ها و تازه‌ترین‌ها، تا بودجهٔ خزش صرف صفحه‌های شهر و محله شود
 
 
+_SRC_T: dict = {}
+
+
+def src_time(rel) -> int | None:
+    """زمان آخرین کامیت گیت یک فایل منبع (اگر گیت نباشد، زمان تغییر فایل)؛ یک بار در هر اجرای سرور حساب می‌شود."""
+    if rel not in _SRC_T:
+        import os
+        import subprocess
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        t = None
+        try:
+            out = subprocess.run(["git", "-C", root, "log", "-1", "--format=%ct", "--", rel], capture_output=True, text=True, timeout=5).stdout.strip()
+            t = int(out) if out else None
+        except Exception:  # noqa: BLE001
+            t = None
+        if not t:
+            try:
+                t = int(os.path.getmtime(os.path.join(root, rel)))
+            except OSError:
+                t = None
+        _SRC_T[rel] = t
+    return _SRC_T[rel]
+
+
 def _urlset(urls) -> str:
     rows = "".join(f"<url><loc>{ESC(u)}</loc>" + (f"<lastmod>{time.strftime('%Y-%m-%d', time.gmtime(t))}</lastmod>" if t else "")
                    + f"<changefreq>{cf}</changefreq><priority>{pr}</priority></url>" for u, t, cf, pr in urls)
@@ -907,16 +1140,20 @@ def sitemap(app, base) -> dict:
     """نقشهٔ سایت در چند فایل: صفحه‌ها و مقاله‌ها، شهرها و محله‌ها، آگهی‌ها؛ به‌علاوهٔ فهرست آن‌ها (sitemap.xml)."""
     st = app.store
     act = app.regions()["active"]
-    pages = [(base + "/", None, "daily", "1.0"), (base + "/method", None, "monthly", "0.4"), (base + "/faq", None, "monthly", "0.4"),
-             (base + "/rahnama/kharid-melk", None, "monthly", "0.5"), (base + "/rahnama/ejare", None, "monthly", "0.5"),
-             (base + "/rahnama/pish-forosh", None, "monthly", "0.5"), (base + "/rahnama/melk-arzan", None, "monthly", "0.6"), (base + "/rahnama/gheymat-mahalle", None, "monthly", "0.7"),
-             (base + "/sky.html", None, "daily", "0.6"), (base + "/about", None, "yearly", "0.3")]
+    last = {r["city_key"]: r["t"] for r in st.q("""SELECT city_key, MAX(last_seen) t FROM listings WHERE status='active' AND hidden=0
+                                                    AND vertical='estate' GROUP BY city_key""")}
+    # تاریخ واقعی هر بخش (نه تاریخ ساخت نقشه): صفحه‌های داده‌محور = تازه‌ترین آگهی و ارزش‌گذاری؛ متن ثابت = آخرین تغییر فایل منبع در گیت
+    data_t = max([*last.values(), _updated(st) if st.get_setting("valuation_info") else 0], default=0) or None
+    text_t = src_time("server/seo.py")
+    pages = [(base + "/", data_t, "daily", "1.0"), (base + "/method", text_t, "monthly", "0.4"), (base + "/faq", src_time("assets/js/app.js"), "monthly", "0.4"),
+             (base + "/rahnama", max(text_t or 0, data_t or 0) or None, "weekly", "0.6"),
+             (base + "/rahnama/kharid-melk", text_t, "monthly", "0.5"), (base + "/rahnama/ejare", text_t, "monthly", "0.5"),
+             (base + "/rahnama/pish-forosh", text_t, "monthly", "0.5"), (base + "/rahnama/melk-arzan", text_t, "monthly", "0.6"), (base + "/rahnama/gheymat-mahalle", text_t, "monthly", "0.7"),
+             (base + "/sky.html", data_t, "daily", "0.6"), (base + "/about", max(text_t or 0, data_t or 0) or None, "monthly", "0.3")]
     arts = articles_list(st, 1000)
     if arts:
         pages.append((base + "/maghale", arts[0]["updated"], "weekly", "0.5"))
         pages += [(base + "/maghale/" + urllib.parse.quote(a["slug"]), a["updated"], "monthly", "0.6") for a in arts]
-    last = {r["city_key"]: r["t"] for r in st.q("""SELECT city_key, MAX(last_seen) t FROM listings WHERE status='active' AND hidden=0
-                                                    AND vertical='estate' GROUP BY city_key""")}
     # تاریخ واقعی هر محله: تازه‌ترین آگهی ثبت‌شده در همان محله (نه تاریخ کل شهر)
     dlast = {(r["city_key"], (r["district"] or "").replace(" ", "").replace("\u200c", "")): r["t"]
              for r in st.q("""SELECT city_key, district, MAX(first_seen) t FROM listings WHERE status='active' AND hidden=0

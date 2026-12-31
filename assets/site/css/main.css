@@ -755,3 +755,8 @@ a.btn--gold:active, button.btn--gold:active, a.btn--drop:active, .hero .btn--sky
 .est .est__go { box-shadow: inset 0 1px 0 rgba(255,255,255,.55), 0 4px 0 #9c7411, 0 16px 26px -10px rgba(0,0,0,.4); }
 .est .est__go:active { transform: translateY(3px); box-shadow: inset 0 2px 5px rgba(0,0,0,.25), 0 1px 0 #9c7411; }
 @media (max-width: 1180px) { .hero__dots { left: 24%; } }
+
+/* نوار اعتماد پانویس (تلفن، ساعت، شبکه‌های اجتماعی، نماد اعتماد)؛ فقط وقتی در پنل ثبت شده باشد */
+.foot-trust{grid-column:1/-1;width:100%;box-sizing:border-box;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;padding:14px 0 4px;font-size:14px;line-height:1.8}
+.foot-trust a,.foot-trust span{color:inherit;opacity:.88;text-decoration:none;white-space:nowrap}
+.foot-trust a:hover{opacity:1;text-decoration:underline}

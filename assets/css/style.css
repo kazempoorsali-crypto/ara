@@ -2620,3 +2620,8 @@ html {
 :root:not(.is-admin)[data-theme="dark"] { --v2-slab: #0b1611; }
 :root[data-theme="dark"]:not(.is-admin) .top, :root[data-theme="dark"]:not(.is-admin) #top.is-scrolled { background: rgba(14,28,21,.9) !important; }
 :root:not(.is-admin) .dock a.is-on { color: var(--forest); background: color-mix(in srgb, var(--forest) 13%, transparent); }
+
+/* نوار اعتماد پانویس (تلفن، ساعت، شبکه‌های اجتماعی، نماد اعتماد)؛ فقط وقتی در پنل ثبت شده باشد */
+.foot-trust{grid-column:1/-1;width:100%;box-sizing:border-box;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;padding:14px 0 4px;font-size:14px;line-height:1.8}
+.foot-trust a,.foot-trust span{color:inherit;opacity:.88;text-decoration:none;white-space:nowrap}
+.foot-trust a:hover{opacity:1;text-decoration:underline}
