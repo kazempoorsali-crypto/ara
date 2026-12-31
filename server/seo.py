@@ -880,7 +880,7 @@ def related_html(app, slugs=(), city_key=None, title="گام بعدی", exclude_
             seen.add(u)
             lis.append(f'<li><a href="{ESC(u)}">{ESC(t)}</a></li>')
     lis.append('<li><a href="/rahnama">همهٔ راهنماها</a></li>')
-    return f'<h3>{ESC(title)}</h3><ul class="seo-cols">{"".join(lis)}</ul>'
+    return f'<div class="seo-next"><h3>{ESC(title)}</h3><ul class="seo-cols">{"".join(lis)}</ul></div>'
 
 
 def guides_hub(app, base):
